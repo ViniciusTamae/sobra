@@ -5,15 +5,17 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 ## Stack
 - Linguagem: TypeScript no frontend e no backend (Node.js). SQL só em supabase/migrations.
 - Next.js (App Router) na Vercel; backend = Route Handlers em app/api/*/route.ts.
-- Supabase: Postgres (com RLS) + Auth (Google e link mágico), via @supabase/ssr e supabase-js.
+- Supabase: Auth (Google e código por e-mail) via @supabase/ssr; banco Postgres acessado só pelo servidor (lib/db.ts, usuário sobra_app).
 - Tailwind, Recharts, Papaparse. IA: Cloudflare Workers AI via API REST (lib/ai.ts).
 - Testes: Vitest (unitários e integração com Supabase local), Playwright (e2e), GitHub Actions (CI).
 
 ## Regras
 - Dinheiro sempre em centavos (inteiro); gasto negativo.
 - Nenhum número exibido vem da IA: tudo de lib/metrics.ts. A IA só recebe o JSON do resumo.
-- SUPABASE_SERVICE_ROLE_KEY e chamadas à IA só no servidor. No navegador, só a chave anon.
-- Middleware exige sessão e e-mail em ALLOWED_EMAILS em tudo, exceto /entrar e /auth.
+- Dados sensíveis SEMPRE cifrados com lib/crypto.ts antes de gravar (colunas *_cifrado); nunca gravar texto puro, nunca logar dados decifrados.
+- DATABASE_URL, DATA_ENCRYPTION_KEY e chamadas à IA só no servidor. No navegador, só a chave anon (que não lê nenhuma tabela).
+- Nunca criar política/GRANT que abra tabela para anon, authenticated ou service_role.
+- proxy.ts exige sessão e e-mail em emails_autorizados (banco) em tudo, exceto /entrar e /auth.
 - Toda tela em claro e escuro, usando os tokens CSS da SPEC. Interface em português.
 - Mobile-first: testar em 390 px e 1440 px.
 - Implementar SOMENTE a Parte pedida (seção "Plano de execução" da SPEC). Nada das Partes seguintes.
@@ -38,6 +40,6 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Next.js 16: o "middleware.ts" da SPEC é o `proxy.ts` (mesma função, nome novo). Leia `node_modules/next/dist/docs/` antes de usar APIs do Next (ver AGENTS.md).
 - `cacheComponents` ligado: página que lê cookies/searchParams precisa de `<Suspense>`.
 - Supabase local nas portas 554xx (API 55421, banco 55422, Studio 55423, Mailpit 55424) para não colidir com outros projetos.
-- Tipos do banco: `npm run db:types` depois de mudar migrations.
+- Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
 - Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.
 - Deploy e configuração do login: docs/DEPLOY.md.

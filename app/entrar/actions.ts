@@ -3,7 +3,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { isAllowedEmail, safeNextPath } from "@/lib/auth";
+import { safeNextPath } from "@/lib/auth";
+import { emailAutorizado } from "@/lib/allowlist";
 
 export type EstadoLogin = { ok: boolean; mensagem: string; email?: string } | null;
 
@@ -21,12 +22,12 @@ export async function enviarLink(_prev: EstadoLogin, form: FormData): Promise<Es
   const next = safeNextPath(String(form.get("next") ?? "/"));
 
   if (!email || !email.includes("@")) {
-    return { ok: false, mensagem: "Digite um e-mail válido." };
+    return { ok: false, mensagem: "Digite um e-mail válido.", email };
   }
-  // Nem envia o link para quem não está na lista.
-  if (!isAllowedEmail(email)) {
-    return { ok: false, mensagem: "Este e-mail não tem acesso ao Sobra." };
-  }
+  // Resposta igual para qualquer e-mail: não revela quem tem acesso.
+  // O código só é enviado de fato para e-mails de emails_autorizados (e o banco ainda barra a criação de conta).
+  const ok: EstadoLogin = { ok: true, mensagem: `Se ${email} tiver acesso, o código chega em instantes.`, email };
+  if (!(await emailAutorizado(email))) return ok;
 
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
@@ -35,9 +36,13 @@ export async function enviarLink(_prev: EstadoLogin, form: FormData): Promise<Es
   });
 
   if (error) {
-    return { ok: false, mensagem: "Não deu para enviar o link agora. Tente de novo em alguns minutos." };
+    console.error("enviarLink: Supabase recusou o envio", { code: error.code, status: error.status });
+    if (error.code === "over_email_send_rate_limit" || error.status === 429) {
+      return { ok: false, mensagem: "Muitos pedidos seguidos. Espere alguns segundos e peça o código de novo.", email };
+    }
+    return { ok: false, mensagem: "Não deu para enviar o código agora. Tente de novo em alguns minutos.", email };
   }
-  return { ok: true, mensagem: `Enviamos um código para ${email}.`, email };
+  return ok;
 }
 
 /** Confere o código de 6 dígitos do e-mail e cria a sessão. */
@@ -46,9 +51,8 @@ export async function verificarCodigo(_prev: EstadoLogin, form: FormData): Promi
   const codigo = String(form.get("codigo") ?? "").replace(/\D/g, "");
   const next = safeNextPath(String(form.get("next") ?? "/"));
 
-  if (!isAllowedEmail(email)) {
-    return { ok: false, mensagem: "Este e-mail não tem acesso ao Sobra.", email };
-  }
+  const recusado: EstadoLogin = { ok: false, mensagem: "Código errado ou vencido. Confira o e-mail ou peça outro.", email };
+  if (!(await emailAutorizado(email))) return recusado;
   if (codigo.length !== 6) {
     return { ok: false, mensagem: "O código tem 6 números.", email };
   }
@@ -56,12 +60,10 @@ export async function verificarCodigo(_prev: EstadoLogin, form: FormData): Promi
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ email, token: codigo, type: "email" });
 
-  if (error || !data.user) {
-    return { ok: false, mensagem: "Código errado ou vencido. Confira o e-mail ou peça outro.", email };
-  }
-  if (!isAllowedEmail(data.user.email)) {
+  if (error || !data.user) return recusado;
+  if (!(await emailAutorizado(data.user.email))) {
     await supabase.auth.signOut();
-    return { ok: false, mensagem: "Este e-mail não tem acesso ao Sobra.", email };
+    return recusado;
   }
 
   redirect(next);

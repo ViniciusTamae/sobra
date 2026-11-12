@@ -29,14 +29,14 @@ jobs:
       - name: Supabase local (banco + auth + Mailpit)
         run: npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
-      - name: Variáveis do Supabase local para o build
+      - name: Banco local (usuário sobra_app) e variáveis para o build
         run: |
-          eval "$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          eval "$(npx supabase status -o env 2>/dev/null | grep -E '^(API_URL|ANON_KEY)=')"
           {
             echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
             echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
-            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
-            echo "ALLOWED_EMAILS=teste@sobra.local"
+            echo "DATABASE_URL=$(node scripts/db-local.mjs)"
+            echo "DATA_ENCRYPTION_KEY=$(node scripts/gerar-chave.mjs)"
           } > .env.local
 
       - name: Integração

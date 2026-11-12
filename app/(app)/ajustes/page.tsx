@@ -1,9 +1,11 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { EmptyTab } from "@/components/EmptyTab";
 import { SairButton } from "@/components/SairButton";
 import { createClient } from "@/lib/supabase/server";
 
 async function EmailLogado() {
+  await connection(); // sessão é dado do pedido: nunca entra no pré-render
   const supabase = await createClient();
   const {
     data: { user },

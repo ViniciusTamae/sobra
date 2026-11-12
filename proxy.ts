@@ -1,12 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAllowedEmail, isPublicPath } from "@/lib/auth";
+import { isPublicPath } from "@/lib/auth";
+import { emailAutorizado } from "@/lib/allowlist";
 
 /**
  * Protege todas as páginas e rotas /api (Next.js 16: proxy.ts substitui middleware.ts).
  * - renova a sessão do Supabase nos cookies;
  * - sem sessão: página → /entrar, /api → 401;
- * - e-mail fora de ALLOWED_EMAILS: desloga e recusa.
+ * - e-mail fora de emails_autorizados (banco): desloga e recusa.
  */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -38,7 +39,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isApi = pathname.startsWith("/api/") || pathname === "/api";
 
-  if (user && !isAllowedEmail(user.email)) {
+  if (user && !(await emailAutorizado(user.email))) {
     await supabase.auth.signOut();
     return deny(request, response, isApi, "nao-autorizado");
   }

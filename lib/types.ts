@@ -40,8 +40,8 @@ export type Database = {
           id: number;
           mes: string;
           provisorio: boolean;
-          resumo_json: NonNullable<Json>;
-          texto_ia: string;
+          resumo_cifrado: string;
+          texto_ia_cifrado: string;
         };
         ComputedFields: never;
         Insert: {
@@ -49,16 +49,16 @@ export type Database = {
           id?: number;
           mes: string;
           provisorio?: boolean;
-          resumo_json: NonNullable<Json>;
-          texto_ia: string;
+          resumo_cifrado: string;
+          texto_ia_cifrado: string;
         };
         Update: {
           criado_em?: string;
           id?: number;
           mes?: string;
           provisorio?: boolean;
-          resumo_json?: NonNullable<Json>;
-          texto_ia?: string;
+          resumo_cifrado?: string;
+          texto_ia_cifrado?: string;
         };
         Relationships: [];
       };
@@ -67,7 +67,7 @@ export type Database = {
           cor: string;
           id: number;
           nome: string;
-          orcamento_mensal_centavos: number | null;
+          orcamento_cifrado: string | null;
           ordem: number;
           tipo: string;
         };
@@ -76,7 +76,7 @@ export type Database = {
           cor: string;
           id?: number;
           nome: string;
-          orcamento_mensal_centavos?: number | null;
+          orcamento_cifrado?: string | null;
           ordem?: number;
           tipo: string;
         };
@@ -84,7 +84,7 @@ export type Database = {
           cor?: string;
           id?: number;
           nome?: string;
-          orcamento_mensal_centavos?: number | null;
+          orcamento_cifrado?: string | null;
           ordem?: number;
           tipo?: string;
         };
@@ -93,16 +93,16 @@ export type Database = {
       configuracoes: {
         Row: {
           chave: string;
-          valor: string;
+          valor_cifrado: string | null;
         };
         ComputedFields: never;
         Insert: {
           chave: string;
-          valor: string;
+          valor_cifrado?: string | null;
         };
         Update: {
           chave?: string;
-          valor?: string;
+          valor_cifrado?: string | null;
         };
         Relationships: [];
       };
@@ -125,9 +125,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      emails_autorizados: {
+        Row: {
+          criado_em: string;
+          email: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          criado_em?: string;
+          email: string;
+        };
+        Update: {
+          criado_em?: string;
+          email?: string;
+        };
+        Relationships: [];
+      };
       importacoes: {
         Row: {
-          arquivo: string;
+          arquivo_cifrado: string;
           conta_id: number;
           criado_em: string;
           fatura_aberta: boolean;
@@ -138,7 +154,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
-          arquivo: string;
+          arquivo_cifrado: string;
           conta_id: number;
           criado_em?: string;
           fatura_aberta?: boolean;
@@ -148,7 +164,7 @@ export type Database = {
           linhas_novas: number;
         };
         Update: {
-          arquivo?: string;
+          arquivo_cifrado?: string;
           conta_id?: number;
           criado_em?: string;
           fatura_aberta?: boolean;
@@ -172,20 +188,23 @@ export type Database = {
           categoria_id: number;
           criado_em: string;
           id: number;
-          padrao: string;
+          padrao_cifrado: string;
+          padrao_hash: string;
         };
         ComputedFields: never;
         Insert: {
           categoria_id: number;
           criado_em?: string;
           id?: number;
-          padrao: string;
+          padrao_cifrado: string;
+          padrao_hash: string;
         };
         Update: {
           categoria_id?: number;
           criado_em?: string;
           id?: number;
-          padrao?: string;
+          padrao_cifrado?: string;
+          padrao_hash?: string;
         };
         Relationships: [
           {
@@ -204,15 +223,15 @@ export type Database = {
           conta_id: number;
           criado_em: string;
           data: string;
-          descricao: string;
-          descricao_original: string;
+          descricao_cifrada: string;
+          descricao_original_cifrada: string;
           hash: string;
           id: number;
           ignorar_no_total: boolean;
           importacao_id: number | null;
           origem_categoria: string;
           precisa_revisao: boolean;
-          valor_centavos: number;
+          valor_cifrado: string;
         };
         ComputedFields: never;
         Insert: {
@@ -221,15 +240,15 @@ export type Database = {
           conta_id: number;
           criado_em?: string;
           data: string;
-          descricao: string;
-          descricao_original: string;
+          descricao_cifrada: string;
+          descricao_original_cifrada: string;
           hash: string;
           id?: number;
           ignorar_no_total?: boolean;
           importacao_id?: number | null;
           origem_categoria: string;
           precisa_revisao?: boolean;
-          valor_centavos: number;
+          valor_cifrado: string;
         };
         Update: {
           categoria_id?: number | null;
@@ -237,15 +256,15 @@ export type Database = {
           conta_id?: number;
           criado_em?: string;
           data?: string;
-          descricao?: string;
-          descricao_original?: string;
+          descricao_cifrada?: string;
+          descricao_original_cifrada?: string;
           hash?: string;
           id?: number;
           ignorar_no_total?: boolean;
           importacao_id?: number | null;
           origem_categoria?: string;
           precisa_revisao?: boolean;
-          valor_centavos?: number;
+          valor_cifrado?: string;
         };
         Relationships: [
           {
@@ -276,7 +295,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      hook_antes_de_criar_usuario: { Args: { event: Json }; Returns: Json };
     };
     Enums: {
       [_ in never]: never;

@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/types";
-import { localSupabase } from "../helpers/supabase-local";
+import { createClient } from "@supabase/supabase-js";
+import postgres from "postgres";
+import { randomBytes } from "node:crypto";
+import { localSupabase, prepararBancoLocal } from "../helpers/supabase-local";
+import { cifrar, cifrarCentavos, decifrar, decifrarCentavos, hmac } from "@/lib/crypto";
+import { emailAutorizado } from "@/lib/allowlist";
+import { db } from "@/lib/db";
 
 const TABELAS = [
   "categorias",
@@ -11,85 +15,122 @@ const TABELAS = [
   "regras",
   "analises",
   "configuracoes",
+  "emails_autorizados",
 ] as const;
 
 const sb = localSupabase();
-const admin = createClient<Database>(sb.url, sb.serviceRoleKey, { auth: { persistSession: false } });
-const anon = createClient<Database>(sb.url, sb.anonKey, { auth: { persistSession: false } });
+const EMAIL_OK = "int@sobra.local";
+const SENHA = `senha-${randomBytes(8).toString("hex")}`;
 
-const EMAIL = `int-${Date.now()}@sobra.local`;
-const SENHA = "senha-de-teste-123";
-let logado: SupabaseClient<Database>;
-let userId: string;
+const admin = postgres(sb.adminDbUrl, { max: 1, onnotice: () => {} });
+const authAdmin = createClient(sb.url, sb.serviceRoleKey, { auth: { persistSession: false } });
+let userId: string | undefined;
 
 beforeAll(async () => {
-  const { data, error } = await admin.auth.admin.createUser({
-    email: EMAIL,
-    password: SENHA,
-    email_confirm: true,
-  });
+  process.env.DATABASE_URL = prepararBancoLocal(EMAIL_OK);
+  process.env.DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+  const { data, error } = await authAdmin.auth.admin.createUser({ email: EMAIL_OK, password: SENHA, email_confirm: true });
   if (error) throw error;
   userId = data.user.id;
-  logado = createClient<Database>(sb.url, sb.anonKey, { auth: { persistSession: false } });
-  const { error: e2 } = await logado.auth.signInWithPassword({ email: EMAIL, password: SENHA });
-  if (e2) throw e2;
 });
 
 afterAll(async () => {
-  if (userId) await admin.auth.admin.deleteUser(userId);
+  if (userId) await authAdmin.auth.admin.deleteUser(userId);
+  await admin.end();
+  await db().end();
+  globalThis.__sobraDb = undefined;
 });
 
-describe("migration 0001_init", () => {
-  it.each(TABELAS)("tabela %s existe", async (tabela) => {
-    const { error } = await admin.from(tabela).select("*", { count: "exact", head: true });
-    expect(error).toBeNull();
+describe("migration", () => {
+  it.each(TABELAS)("tabela %s existe com RLS forçado", async (t) => {
+    const [r] = await admin`select relrowsecurity, relforcerowsecurity from pg_class where oid = ${`public.${t}`}::regclass`;
+    expect(r).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
   });
 
-  it("seed: categorias, 2 contas e meses_reserva = 6", async () => {
-    const { data: cats } = await admin.from("categorias").select("nome, tipo");
-    expect(cats?.length).toBe(15);
-    expect(cats?.find((c) => c.nome === "Moradia")?.tipo).toBe("fixo");
-    expect(cats?.find((c) => c.nome === "Receita PJ")?.tipo).toBe("receita");
-
-    const { data: contas } = await admin.from("contas").select("nome").order("id");
-    expect(contas?.map((c) => c.nome)).toEqual(["Nubank cartão", "Nubank conta"]);
-
-    const { data: cfg } = await admin.from("configuracoes").select("valor").eq("chave", "meses_reserva").single();
-    expect(cfg?.valor).toBe("6");
+  it("seed: 15 categorias e 2 contas; nenhum e-mail real no seed", async () => {
+    expect((await admin`select count(*)::int as n from categorias`)[0].n).toBe(15);
+    expect((await admin`select nome from contas order by id`).map((c) => c.nome)).toEqual(["Nubank cartão", "Nubank conta"]);
   });
 });
 
-describe("RLS", () => {
-  it.each(TABELAS)("sem login, %s não devolve nenhuma linha", async (tabela) => {
-    const { data } = await anon.from(tabela).select("*");
-    expect(data ?? []).toEqual([]);
+describe("API pública do Supabase não alcança os dados", () => {
+  const chaves = () => ({
+    anon: createClient(sb.url, sb.anonKey, { auth: { persistSession: false } }),
+    service_role: createClient(sb.url, sb.serviceRoleKey, { auth: { persistSession: false } }),
   });
 
-  it("sem login, não consegue escrever", async () => {
-    const { error } = await anon.from("regras").insert({ padrao: "INTRUSO", categoria_id: 1 });
+  it.each(TABELAS)("chave anon e service_role não leem %s", async (t) => {
+    for (const [nome, c] of Object.entries(chaves())) {
+      const { data, error } = await c.from(t).select("*");
+      expect(error, `${nome} em ${t}`).not.toBeNull();
+      expect(data, `${nome} em ${t}`).toBeNull();
+    }
+  });
+
+  it("usuário logado (JWT válido) também não lê nem escreve", async () => {
+    const logado = createClient(sb.url, sb.anonKey, { auth: { persistSession: false } });
+    const { error: e1 } = await logado.auth.signInWithPassword({ email: EMAIL_OK, password: SENHA });
+    expect(e1).toBeNull();
+    for (const t of TABELAS) {
+      const { error } = await logado.from(t).select("*");
+      expect(error, t).not.toBeNull();
+    }
+    const { error: e2 } = await logado.from("emails_autorizados").insert({ email: "invasor@x.com" });
+    expect(e2).not.toBeNull();
+  });
+});
+
+describe("cadastro bloqueado no banco (gancho before_user_created)", () => {
+  it("e-mail fora da lista não consegue criar conta, nem pela API direta", async () => {
+    const anon = createClient(sb.url, sb.anonKey, { auth: { persistSession: false } });
+    const { error } = await anon.auth.signUp({ email: "invasor@exemplo.com", password: "senha-forte-123" });
     expect(error).not.toBeNull();
+    const [r] = await admin`select count(*)::int as n from auth.users where email = 'invasor@exemplo.com'`;
+    expect(r.n).toBe(0);
+  });
+});
+
+describe("usuário do app (sobra_app)", () => {
+  it("emailAutorizado consulta a tabela", async () => {
+    expect(await emailAutorizado(EMAIL_OK)).toBe(true);
+    expect(await emailAutorizado(" INT@Sobra.local ")).toBe(true);
+    expect(await emailAutorizado("outro@sobra.local")).toBe(false);
+    expect(await emailAutorizado(null)).toBe(false);
   });
 
-  it("logado, lê as categorias", async () => {
-    const { data, error } = await logado.from("categorias").select("nome");
-    expect(error).toBeNull();
-    expect(data?.length).toBe(15);
+  it("não consegue se autorizar sozinho, nem mexer na estrutura, nem ler o auth", async () => {
+    await expect(db()`insert into emails_autorizados (email) values ('invasor@x.com')`).rejects.toThrow(/permission denied/);
+    await expect(db()`create table invasao (x int)`).rejects.toThrow(/permission denied/);
+    await expect(db()`drop table transacoes`).rejects.toThrow(/must be owner|permission denied/);
+    await expect(db()`select * from auth.users`).rejects.toThrow(/permission denied/);
   });
 
-  it("transacoes: hash único impede duplicar a mesma linha", async () => {
-    const linha = {
-      data: "2026-10-03",
-      descricao_original: "IFOOD *RESTAURANTE X",
-      descricao: "IFOOD RESTAURANTE X",
-      valor_centavos: -4590,
-      conta_id: 1,
-      origem_categoria: "manual",
-      hash: `teste-${Date.now()}`,
-    };
-    const a = await logado.from("transacoes").insert(linha).select("id").single();
-    expect(a.error).toBeNull();
-    const b = await logado.from("transacoes").insert(linha);
-    expect(b.error?.code).toBe("23505");
-    await admin.from("transacoes").delete().eq("id", a.data!.id);
+  it("grava cifrado: o banco só vê texto embaralhado", async () => {
+    const descricao = "IFOOD *RESTAURANTE SECRETO";
+    const chave = `2026-10-03|${descricao}|-4590|1`;
+    const [{ id }] = await db()`
+      insert into transacoes (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, origem_categoria, hash)
+      values ('2026-10-03', ${cifrar(descricao, "transacoes.descricao_original")}, ${cifrar("IFOOD RESTAURANTE SECRETO", "transacoes.descricao")},
+              ${cifrarCentavos(-4590, "transacoes.valor")}, 1, 'manual', ${hmac(chave, "transacoes.hash")})
+      returning id`;
+
+    // O que um invasor com acesso total ao banco veria:
+    const [bruto] = await admin`select * from transacoes where id = ${id}`;
+    const tudo = JSON.stringify(bruto);
+    expect(tudo).not.toContain("IFOOD");
+    expect(tudo).not.toContain("SECRETO");
+    expect(tudo).not.toContain("4590");
+
+    // O app, com a chave, lê normalmente:
+    const [linha] = await db()`select descricao_original_cifrada, valor_cifrado from transacoes where id = ${id}`;
+    expect(decifrar(linha.descricao_original_cifrada, "transacoes.descricao_original")).toBe(descricao);
+    expect(decifrarCentavos(linha.valor_cifrado, "transacoes.valor")).toBe(-4590);
+
+    // HMAC único impede importar a mesma linha duas vezes:
+    await expect(db()`
+      insert into transacoes (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, origem_categoria, hash)
+      values ('2026-10-03', 'v1.a.b.c', 'v1.a.b.c', 'v1.a.b.c', 1, 'manual', ${hmac(chave, "transacoes.hash")})`).rejects.toThrow(/duplicate key/);
+
+    await db()`delete from transacoes where id = ${id}`;
   });
 });

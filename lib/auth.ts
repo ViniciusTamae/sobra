@@ -1,21 +1,7 @@
-/**
- * Lista de e-mails autorizados (ALLOWED_EMAILS, separados por vírgula).
- * Falha fechada: sem lista configurada, ninguém entra.
- */
-export function parseAllowedEmails(raw: string | undefined): string[] {
-  if (!raw) return [];
-  return raw
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter((e) => e.length > 0);
-}
-
-export function isAllowedEmail(
-  email: string | null | undefined,
-  raw: string | undefined = process.env.ALLOWED_EMAILS,
-): boolean {
-  if (!email) return false;
-  return parseAllowedEmails(raw).includes(email.trim().toLowerCase());
+/** E-mail em minúsculas e sem espaços; vazio vira null. A checagem de acesso está em lib/allowlist.ts (banco). */
+export function normalizarEmail(email: string | null | undefined): string | null {
+  const e = email?.trim().toLowerCase();
+  return e ? e : null;
 }
 
 /** Rotas que abrem sem sessão. Todo o resto exige login. */

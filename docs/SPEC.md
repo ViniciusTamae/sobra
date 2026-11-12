@@ -22,8 +22,8 @@ O navegador lê e limpa o extrato, o Next.js na Vercel guarda os dados e chama a
 
 1. **Navegador (Next.js, client):** upload do CSV/OFX, parsing, limpeza, prévia e gráficos.
 2. **Backend (Next.js Route Handlers em ****`app/api/*/route.ts`****, Node.js):** salvam transações, categorizam, calculam o resumo e chamam a IA. Rodam como funções serverless da Vercel; toda chave secreta fica aqui.
-3. **Banco (Supabase Postgres):** transações, categorias, regras, importações e análises, com RLS ligado em todas as tabelas.
-4. **Login (Supabase Auth):** Google ou link mágico por e-mail, só para e-mails da lista `ALLOWED_EMAILS`; middleware protege tudo.
+3. **Banco (Supabase Postgres):** transações, categorias, regras, importações e análises. Dados sensíveis **cifrados pelo app** (AES-256-GCM); só o servidor acessa o banco, pelo usuário `sobra_app`. Ver "Segurança dos dados".
+4. **Login (Supabase Auth):** Google ou link mágico por e-mail, só para e-mails da tabela `emails_autorizados` (no banco); o `proxy.ts` protege tudo.
 5. **IA (Workers AI via API REST):** o SLM que categoriza e escreve o overview, isolado em `lib/ai.ts` para poder trocar de provedor.
 
 | Camada | Ferramenta | Custo |
@@ -32,7 +32,7 @@ O navegador lê e limpa o extrato, o Next.js na Vercel guarda os dados e chama a
 | Framework | Next.js (App Router) | Grátis |
 | Hospedagem | Vercel (plano Hobby) | Grátis para uso pessoal |
 | Banco e login | Supabase (Postgres + Auth) com `@supabase/ssr` | Plano Free: 500 MB de banco; pausa após 7 dias sem uso |
-| Acesso ao banco | `supabase-js` (Drizzle opcional para tipagem das queries) | Grátis |
+| Acesso ao banco | `postgres` (postgres.js), conexão direta do servidor com o usuário `sobra_app`; `supabase-js` só para o login | Grátis |
 | Estilo | Tailwind CSS (+ shadcn/ui só para inputs/selects, se ajudar) | Grátis |
 | Gráficos | Recharts (barras); barra segmentada e blocos da reserva em HTML/CSS | Grátis |
 | Parsing | Papaparse (CSV) + parser OFX | Grátis |
@@ -297,11 +297,11 @@ O Sobra fica na Vercel, então o acesso é protegido por login dentro do própri
 **Impacto na stack (Vercel ****+ Supabase ****no lugar do Cloudflare):**
 
 1. **Supabase Auth** com dois métodos: Google e link mágico por e-mail. Sem senha. Cadastro de novos usuários desligado no painel do Supabase.
-2. **Lista de e-mails autorizados** em `ALLOWED_EMAILS`; o middleware desloga e recusa qualquer outro e-mail, mesmo com conta Google válida.
+2. **Lista de e-mails autorizados** na tabela `emails_autorizados` (banco). Um gancho do Supabase Auth impede outro e-mail de criar conta, e o `proxy.ts` desloga e recusa qualquer outro, mesmo com conta Google válida. A tela não revela se um e-mail tem acesso.
 3. **Middleware** (`@supabase/ssr`) protege todas as páginas e rotas `/api`; sem sessão, redireciona para esta tela.
-4. **RLS ligado** em todas as tabelas: só o usuário autenticado lê e escreve.
+4. **API pública fechada:** RLS forçado e nenhuma permissão para as chaves do Supabase; só o servidor lê e escreve, e os dados sensíveis ficam cifrados.
 5. **Sessão longa** (refresh token do Supabase) para não pedir login toda vez no celular.
-6. **Segredos** só nas variáveis de ambiente da Vercel; a `SUPABASE_SERVICE_ROLE_KEY` nunca vai para o navegador.
+6. **Segredos** só nas variáveis de ambiente da Vercel; `DATABASE_URL` e `DATA_ENCRYPTION_KEY` nunca vão para o navegador.
 
 **E-mail do link mágico:**
 
@@ -316,7 +316,7 @@ O Sobra fica na Vercel, então o acesso é protegido por login dentro do própri
 |---|---|---|
 | Site + API | Pages + Worker | Next.js na Vercel (páginas + Route Handlers em TypeScript) |
 | Login | Cloudflare Access | Supabase Auth + lista de e-mails autorizados |
-| Banco | D1 | Supabase Postgres com RLS |
+| Banco | D1 | Supabase Postgres, dados cifrados pelo app |
 | IA | Workers AI (binding) | Workers AI via API REST |
 | Rotina diária (Fase 5) | Cron Trigger | Vercel Cron Jobs |
 
@@ -385,7 +385,8 @@ Os maiores riscos são vazar dados financeiros e a IA inventar números; ambos t
 
 | Risco | Cuidado |
 |---|---|
-| Site acessível por qualquer um | Supabase Auth com lista de e-mails autorizados + middleware em todas as rotas + RLS no banco desde a Fase 1 |
+| Site acessível por qualquer um | Lista de e-mails no banco + gancho que barra cadastro + `proxy.ts` em todas as rotas + API pública sem acesso às tabelas |
+| Vazamento do banco (dump, backup, falha no Supabase) | Dados sensíveis cifrados com AES-256-GCM; a chave fica só na Vercel |
 | Chave ou token exposto | Toda chamada à IA e ao banco fica nas API routes (servidor), nunca no navegador; nada de segredo no repositório |
 | Dados sensíveis no CSV | Descartar número completo de conta/cartão na limpeza; repo público só com dados fictícios |
 | IA inventa ou erra valores | IA recebe só o JSON calculado; prompt proíbe valores fora dele; números da tela vêm do código |
@@ -433,12 +434,15 @@ sobra/                           # tudo em TypeScript (Node.js), exceto o SQL
 │  ├─ categorize.ts              # regras primeiro, depois IA em lote
 │  ├─ metrics.ts                 # totais, variação, anomalias, recorrentes, reserva
 │  ├─ ai.ts                      # cliente Workers AI (REST), trocável
-│  ├─ supabase/server.ts         # cliente do Supabase para rotas e server components
+│  ├─ crypto.ts                  # AES-256-GCM + HMAC (seção Segurança dos dados)
+│  ├─ db.ts                      # conexão postgres do usuário sobra_app (só servidor)
+│  ├─ allowlist.ts               # confere emails_autorizados
+│  ├─ supabase/server.ts         # cliente do Supabase (só login) para rotas e server components
 │  ├─ supabase/client.ts         # cliente do Supabase para o navegador (só chave anon)
 │  ├─ types.ts                   # Transacao, Categoria, Regra… (gerados do Supabase)
 │  └─ format.ts                  # moeda e datas pt-BR
-├─ middleware.ts                 # sessão Supabase + ALLOWED_EMAILS; libera só /entrar e /auth
-├─ supabase/migrations/0001_init.sql  # tabelas + RLS (seção Banco de dados)
+├─ proxy.ts                      # sessão Supabase + emails_autorizados; libera só /entrar e /auth
+├─ supabase/migrations/0001_init.sql  # tabelas, colunas cifradas, permissões e gancho de cadastro
 ├─ supabase/seed.sql             # categorias, contas e configurações iniciais
 ├─ tests/fixtures/nubank-exemplo.csv
 ├─ tests/parse.test.ts, tests/metrics.test.ts
@@ -458,89 +462,31 @@ sobra/                           # tudo em TypeScript (Node.js), exceto o SQL
 
 ### Banco de dados (Postgres)
 
-Sete tabelas do app no Supabase; os usuários ficam no próprio Supabase Auth (`auth.users`). Salvar como `supabase/migrations/0001_init.sql` e gerar os tipos TypeScript com `supabase gen types`.
+Oito tabelas no Supabase; os usuários ficam no próprio Supabase Auth (`auth.users`). **A fonte da verdade é `supabase/migrations/0001_init.sql`**; os tipos TypeScript saem com `npm run db:types`.
 
-```sql
-create table categorias (
-  id serial primary key,
-  nome text not null unique,
-  cor text not null,                          -- hex, ex.: #C8452A
-  tipo text not null check (tipo in ('fixo','variavel','receita')),
-  orcamento_mensal_centavos integer,          -- null = sem orçamento
-  ordem integer not null default 0
-);
+| Tabela | Em claro | Cifrado (sufixo `_cifrado`) | HMAC (`_hash`) |
+|---|---|---|---|
+| `categorias` | nome, cor, tipo, ordem | orçamento | — |
+| `contas` | nome, tipo | — | — |
+| `importacoes` | conta, formato, nº de linhas, fatura aberta, data | nome do arquivo | — |
+| `transacoes` | data, conta, categoria, origem, confiança, revisar, ignorar no total | descrição original, descrição normalizada, valor | `hash` (deduplicação) |
+| `regras` | categoria | padrão | `padrao_hash` (único) |
+| `analises` | mês, provisório | resumo JSON, texto da IA | — |
+| `configuracoes` | chave | valor | — |
+| `emails_autorizados` | e-mail | — | — |
 
-create table contas (
-  id serial primary key,
-  nome text not null,                         -- ex.: Nubank cartão
-  tipo text not null check (tipo in ('cartao','conta'))
-);
+**Dados iniciais (seed):** as categorias da seção Dados com as cores da Identidade visual; contas "Nubank cartão" e "Nubank conta"; as chaves de `configuracoes` (o app grava `meses_reserva = 6` cifrado na primeira vez). `emails_autorizados` começa vazia: nenhum e-mail real no repositório.
 
-create table importacoes (
-  id serial primary key,
-  arquivo text not null,
-  conta_id integer not null references contas(id),
-  formato text not null check (formato in ('csv','ofx')),
-  linhas_lidas integer not null,
-  linhas_novas integer not null,
-  fatura_aberta boolean not null default false,
-  criado_em timestamptz not null default now()
-);
+### Segurança dos dados
 
-create table transacoes (
-  id serial primary key,
-  data date not null,
-  descricao_original text not null,
-  descricao text not null,                    -- normalizada
-  valor_centavos integer not null,            -- negativo = gasto
-  conta_id integer not null references contas(id),
-  categoria_id integer references categorias(id),
-  origem_categoria text not null check (origem_categoria in ('regra','ia','manual')),
-  confianca_ia real,                          -- 0 a 1, só quando origem = 'ia'
-  precisa_revisao boolean not null default false,  -- confiança < 0.7
-  ignorar_no_total boolean not null default false, -- fatura, transferência
-  importacao_id integer references importacoes(id), -- null = lançado na mão
-  hash text not null unique,
-  criado_em timestamptz not null default now()
-);
-create index transacoes_data_idx on transacoes (data);
+Os dados são financeiros e reais, então o banco é tratado como um lugar que **pode vazar**: quem tiver acesso a ele (dump, backup, falha de configuração, senha vazada) não pode conseguir ler os gastos.
 
-create table regras (
-  id serial primary key,
-  padrao text not null unique,                -- trecho em MAIÚSCULAS, ex.: IFOOD
-  categoria_id integer not null references categorias(id),
-  criado_em timestamptz not null default now()
-);
-
-create table analises (
-  id serial primary key,
-  mes char(7) not null unique,                -- AAAA-MM
-  resumo_json jsonb not null,
-  texto_ia text not null,
-  provisorio boolean not null default false,
-  criado_em timestamptz not null default now()
-);
-
-create table configuracoes (
-  chave text primary key,                     -- meses_reserva, reserva_atual_centavos
-  valor text not null
-);
-```
-
-**RLS (no fim da mesma migration):** liga a segurança por linha em todas as tabelas e libera só para usuário logado. Como o app tem um usuário só, a regra é simples; a lista `ALLOWED_EMAILS` no middleware é a segunda barreira.
-
-```sql
-do $$
-declare t text;
-begin
-  foreach t in array array['categorias','contas','importacoes','transacoes','regras','analises','configuracoes'] loop
-    execute format('alter table %I enable row level security', t);
-    execute format('create policy "so_logado" on %I for all to authenticated using (true) with check (true)', t);
-  end loop;
-end $$;
-```
-
-**Dados iniciais (seed):** as categorias da seção Dados com as cores da Identidade visual; contas "Nubank cartão" e "Nubank conta"; `meses_reserva = 6`.
+1. **Criptografia no app (AES-256-GCM).** `lib/crypto.ts` cifra antes de gravar e decifra depois de ler. Uma chave mestra de 32 bytes (`DATA_ENCRYPTION_KEY`, só na Vercel) gera por HKDF uma chave de cifra e uma de HMAC. Formato `v1.<iv>.<dados>.<tag>`. Cada valor é amarrado à sua coluna (AAD), então copiar um valor cifrado para outra coluna não funciona.
+2. **Ficam em claro só data, categoria e marcações**, para filtrar por mês no banco. Busca, totais, regras e métricas rodam no servidor sobre os dados decifrados.
+3. **API pública fechada.** RLS forçado em todas as tabelas, sem permissão para `anon`, `authenticated` ou `service_role`: as chaves do Supabase não leem nada. Só o servidor acessa, com o usuário `sobra_app`, que lê e escreve nas tabelas do app, só lê `emails_autorizados` e não pode alterar a estrutura.
+4. **Acesso:** `emails_autorizados` (gerenciada só pelo SQL Editor) + gancho `before_user_created` que recusa criar conta para outro e-mail + `proxy.ts` em toda requisição. A tela de login responde igual para qualquer e-mail.
+5. **Chave:** gerada com `npm run gerar-chave`, guardada também num gerenciador de senhas. **Sem ela os dados não voltam.** Trocar de chave = nova versão (`v2`) e recifrar.
+6. **Contas:** verificação em duas etapas no GitHub, na Vercel, no Supabase e no Google.
 
 ### Rotas da API
 
@@ -569,9 +515,9 @@ Todas só na Vercel (e em `.env.local`, fora do git). Criar um `.env.example` co
 | Variável | Para quê | Fase |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Endereço do projeto Supabase | 1 |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Chave pública (navegador e servidor, protegida pelo RLS) | 1 |
-| `SUPABASE_SERVICE_ROLE_KEY` | Chave de serviço, só no servidor (cron e tarefas administrativas); nunca no navegador | 1 |
-| `ALLOWED_EMAILS` | E-mails autorizados, separados por vírgula | 1 |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Chave pública, só para o login (não acessa nenhuma tabela) | 1 |
+| `DATABASE_URL` | Conexão do usuário `sobra_app` (pooler do Supabase, porta 6543); só no servidor | 1 |
+| `DATA_ENCRYPTION_KEY` | Chave mestra da criptografia (32 bytes em base64); só no servidor | 1 |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` | Chamar o Workers AI pela API REST | 3 |
 | `AI_MODEL` | Modelo usado (ex.: um Llama 3.x 8B instruct do catálogo do Workers AI) | 3 |
 | `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` | Meu Pluggy | 5 |
@@ -606,7 +552,7 @@ Em `app/globals.css`, ligados ao Tailwind por `theme.extend.colors` (ex.: `bg-[v
 
 ### Critérios de aceite por fase
 
-- **Fase 1:** migration com RLS aplicada; login só aceita e-mails de `ALLOWED_EMAILS`; sem sessão, toda página e `/api` redireciona ou retorna 401; importar a fatura do Nubank duas vezes não duplica nada; a soma dos gastos bate com o total da fatura.
+- **Fase 1:** migration com RLS aplicada; login só aceita e-mails de `emails_autorizados`; as chaves do Supabase não leem nenhuma tabela; dados sensíveis gravados cifrados; sem sessão, toda página e `/api` redireciona ou retorna 401; importar a fatura do Nubank duas vezes não duplica nada; a soma dos gastos bate com o total da fatura.
 - **Fase 2:** Dashboard mostra sobra, barra segmentada, reserva em blocos e top gastos com os mesmos números de `/api/resumo`; claro e escuro funcionam; layout correto em 390 px e 1440 px.
 - **Fase 3:** transações sem regra são categorizadas pela IA; confiança abaixo de 0,7 vai para "Para revisar"; corrigir com "Usar sempre" cria a regra; o overview cita só números presentes no JSON.
 - **Fase 4:** 3 ou mais meses comparados; orçamento por categoria com barra vermelha acima de 100%; meta da reserva recalculada ao mudar fixo/variável; exportar CSV funciona.
@@ -652,15 +598,17 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 ## Stack
 - Linguagem: TypeScript no frontend e no backend (Node.js). SQL só em supabase/migrations.
 - Next.js (App Router) na Vercel; backend = Route Handlers em app/api/*/route.ts.
-- Supabase: Postgres (com RLS) + Auth (Google e link mágico), via @supabase/ssr e supabase-js.
+- Supabase: Auth (Google e código por e-mail) via @supabase/ssr; banco Postgres acessado só pelo servidor (lib/db.ts, usuário sobra_app).
 - Tailwind, Recharts, Papaparse. IA: Cloudflare Workers AI via API REST (lib/ai.ts).
 - Testes: Vitest (unitários e integração com Supabase local), Playwright (e2e), GitHub Actions (CI).
 
 ## Regras
 - Dinheiro sempre em centavos (inteiro); gasto negativo.
 - Nenhum número exibido vem da IA: tudo de lib/metrics.ts. A IA só recebe o JSON do resumo.
-- SUPABASE_SERVICE_ROLE_KEY e chamadas à IA só no servidor. No navegador, só a chave anon.
-- Middleware exige sessão e e-mail em ALLOWED_EMAILS em tudo, exceto /entrar e /auth.
+- Dados sensíveis SEMPRE cifrados com lib/crypto.ts antes de gravar (colunas *_cifrado); nunca gravar texto puro, nunca logar dados decifrados.
+- DATABASE_URL, DATA_ENCRYPTION_KEY e chamadas à IA só no servidor. No navegador, só a chave anon (que não lê nenhuma tabela).
+- Nunca criar política/GRANT que abra tabela para anon, authenticated ou service_role.
+- proxy.ts exige sessão e e-mail em emails_autorizados (banco) em tudo, exceto /entrar e /auth.
 - Toda tela em claro e escuro, usando os tokens CSS da SPEC. Interface em português.
 - Mobile-first: testar em 390 px e 1440 px.
 - Implementar SOMENTE a Parte pedida (seção "Plano de execução" da SPEC). Nada das Partes seguintes.
@@ -675,9 +623,19 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Nenhum extrato real em tests/fixtures.
 
 ## Comandos
+- npm run docker (Supabase local + app em Docker, hot reload) | npm run docker:prod (imagem de produção)
 - npm run dev | npm run check | npm run test | npm run test:int | npm run test:e2e | npm run ci
 - npx supabase start (banco local para testes)
 - npx supabase db push (aplica migrations) | npx supabase gen types typescript (gera lib/types)
+
+## Notas do ambiente (decididas na Parte 1)
+- Node 24 (`.nvmrc`). Vitest 5 não roda no Node 20: use `nvm use` antes dos comandos.
+- Next.js 16: o "middleware.ts" da SPEC é o `proxy.ts` (mesma função, nome novo). Leia `node_modules/next/dist/docs/` antes de usar APIs do Next (ver AGENTS.md).
+- `cacheComponents` ligado: página que lê cookies/searchParams precisa de `<Suspense>`.
+- Supabase local nas portas 554xx (API 55421, banco 55422, Studio 55423, Mailpit 55424) para não colidir com outros projetos.
+- Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
+- Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.
+- Deploy e configuração do login: docs/DEPLOY.md.
 ```
 
 ## Referências visuais
@@ -769,14 +727,14 @@ Dentro de uma Parte, dá para pedir uma etapa por vez (ex.: “faça só a etapa
 
 - **1.1 Projeto base.** “Crie o projeto Next.js (App Router, TypeScript, Tailwind, Vitest, Playwright, ESLint) com a estrutura de pastas da SPEC. Configure a fonte Archivo, os tokens CSS de claro e escuro e o layout `(app)` com menu lateral no desktop e barra inferior no celular, com as 4 abas vazias. Crie os scripts `check`, `test`, `test:int`, `test:e2e` e `ci` e o GitHub Actions da seção Testes.”
 - **1.2 Banco.** “Crie `supabase/migrations/0001_init.sql` com as tabelas e o RLS da SPEC, o `seed.sql`, os tipos em `lib/types.ts` e os clientes em `lib/supabase/`.”
-- **1.3 Login.** “Implemente a tela /entrar conforme a seção Tela de Entrar e as imagens `entrar-*`, a rota `/auth/callback` e o `middleware.ts` com `ALLOWED_EMAILS`. Em local e nos testes, o link mágico é lido no Mailpit (localhost:54324); o e2e de login usa a API do Mailpit.”
+- **1.3 Login.** “Implemente a tela /entrar conforme a seção Tela de Entrar e as imagens `entrar-*`, a rota `/auth/callback` e o `proxy.ts` (antigo `middleware.ts`) com `emails_autorizados`. Em local e nos testes, o link mágico é lido no Mailpit (localhost:54324); o e2e de login usa a API do Mailpit.”
 - **1.4 Deploy.** “Prepare o deploy na Vercel: `.env.example`, instruções das variáveis e URL de retorno do login no Supabase (Google no painel; e-mail padrão do Supabase em produção).”
 
 **Não fazer nesta Parte:** leitura de extrato, importação, telas com dados, métricas, IA.
 
 **Telas de referência:** `entrar-celular.png`, `entrar-computador.png` (e o menu/barra das outras imagens só como layout).
 
-**Pronto quando:** CI verde no GitHub; 7 tabelas com RLS no Supabase; só o meu e-mail entra (outro é recusado); sem sessão tudo volta para /entrar e `/api` responde 401; site no ar na Vercel e login funcionando no celular. **Pare aqui.**
+**Pronto quando:** CI verde no GitHub; tabelas no Supabase sem acesso pela API pública e dados cifrados; só o meu e-mail entra (outro é recusado); sem sessão tudo volta para /entrar e `/api` responde 401; site no ar na Vercel e login funcionando no celular. **Pare aqui.**
 
 ### Parte 2 — Importar extrato e Gastos básicos
 

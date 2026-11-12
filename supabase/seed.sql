@@ -23,6 +23,11 @@ insert into contas (nome, tipo) values
   ('Nubank cartão', 'cartao'),
   ('Nubank conta',  'conta');
 
-insert into configuracoes (chave, valor) values
-  ('meses_reserva', '6'),
-  ('reserva_atual_centavos', '0');
+-- Os valores são cifrados, então quem grava é o app (meses_reserva = 6 e reserva = 0 na primeira
+-- leitura, Parte 3): o SQL não tem a chave de criptografia.
+insert into configuracoes (chave) values
+  ('meses_reserva'),
+  ('reserva_atual_centavos');
+
+-- emails_autorizados fica vazia de propósito: nenhum e-mail real no repositório.
+-- Local: `npm run docker` pergunta o seu. Produção: docs/DEPLOY.md.

@@ -1,30 +1,57 @@
 # Deploy do Sobra (Vercel + Supabase)
 
-Passo a passo para colocar a Parte 1 no ar. Faça na ordem. Nada aqui vai para o repositório além deste arquivo: chaves só no painel da Vercel e no `.env.local`.
+Passo a passo para colocar o Sobra no ar. Faça na ordem. Nenhum segredo vai para o repositório: senhas e chaves ficam só no painel da Vercel, no seu gerenciador de senhas e no `.env.local`.
 
-## 1. Supabase (projeto na nuvem)
+## 0. Antes de tudo: proteger as contas
 
-1. Crie o projeto em supabase.com (região São Paulo, `sa-east-1`). Guarde a senha do banco.
-2. Ligue o repositório ao projeto e aplique a migration e o seed:
+Quem entra na Vercel tem a chave de criptografia; quem entra no Supabase tem o banco. Ligue a **verificação em duas etapas (2FA)** em: GitHub, Vercel, Supabase e na conta Google que você usa para entrar.
+
+## 1. Chave de criptografia
+
+```bash
+npm run gerar-chave
+```
+
+Guarde o resultado **no seu gerenciador de senhas** (Bitwarden, 1Password…) com o nome "Sobra — DATA_ENCRYPTION_KEY". Ela vai para a Vercel no passo 5.
+
+> **Sem essa chave os dados não podem ser lidos por ninguém, nem por você.** Não perca e não troque depois de importar dados (trocar exige recifrar tudo).
+
+## 2. Supabase (projeto na nuvem)
+
+1. Crie o projeto em supabase.com (região São Paulo, `sa-east-1`). Guarde a senha do banco no gerenciador.
+2. Aplique a migration e o seed:
    ```bash
    npx supabase login
    npx supabase link --project-ref <ref-do-projeto>
    npx supabase db push --include-seed
    ```
-3. Em **Project Settings → API**, copie:
-   - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
-   - chave `anon` / publishable → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - chave `service_role` / secret → `SUPABASE_SERVICE_ROLE_KEY` (**nunca** com prefixo `NEXT_PUBLIC_`)
+3. No **SQL Editor** do Supabase, rode (troque os valores):
+   ```sql
+   -- senha do usuário do app: gere uma longa e guarde no gerenciador
+   alter role sobra_app with login password '<senha-longa-do-sobra_app>';
 
-## 2. Login com Google
+   -- quem pode entrar (só você)
+   insert into public.emails_autorizados (email) values ('<seu-email@gmail.com>');
+   ```
+4. **Gancho de cadastro:** em **Authentication → Hooks → Before User Created**, escolha *Postgres function* `public.hook_antes_de_criar_usuario` e ative. Assim nenhum outro e-mail consegue criar conta, nem chamando a API do Supabase direto.
+5. **Data API:** em **Project Settings → Data API**, desligue o acesso (ou deixe `public` fora dos "Exposed schemas"). As tabelas já negam acesso às chaves do Supabase, então isso é só uma camada a mais.
+6. Em **Project Settings → API**, copie a Project URL e a chave `anon`/publishable (passo 5). A chave `service_role` **não** é usada pelo Sobra.
+7. Em **Connect → Connection string → Transaction pooler** (porta 6543), copie a URL e troque o usuário por `sobra_app.<ref-do-projeto>` e a senha pela do passo 3:
+   ```
+   postgresql://sobra_app.<ref>:<senha>@aws-0-sa-east-1.pooler.supabase.com:6543/postgres
+   ```
+
+## 3. Login com Google
 
 1. No Google Cloud Console: **APIs e serviços → Credenciais → Criar ID do cliente OAuth** (tipo "Aplicativo da Web").
 2. Em "URIs de redirecionamento autorizados", coloque `https://<ref-do-projeto>.supabase.co/auth/v1/callback`.
 3. No Supabase: **Authentication → Sign In / Providers → Google**. Ative e cole o Client ID e o Client Secret.
 
-## 3. URLs de retorno no Supabase
+## 4. E-mail com código e URLs de retorno
 
-Em **Authentication → URL Configuration**:
+**Authentication → Emails → Templates → Magic Link:** assunto `Seu código do Sobra` e cole o conteúdo de `supabase/templates/magic_link.html`. O template precisa ter `{{ .Token }}`, senão o e-mail não traz o código.
+
+**Authentication → URL Configuration:**
 
 - **Site URL:** `https://<seu-app>.vercel.app`
 - **Redirect URLs:**
@@ -32,43 +59,34 @@ Em **Authentication → URL Configuration**:
   - `https://*-<seu-usuario>.vercel.app/auth/callback` (previews dos pull requests)
   - `http://localhost:3000/auth/callback` (desenvolvimento)
 
-## 3b. E-mail com código
-
-O login por e-mail manda um **código de 6 números** (e um link, de reserva). No Supabase local isso vem de `supabase/templates/magic_link.html`. Na nuvem:
-
-**Authentication → Emails → Templates → Magic Link**: assunto `Seu código do Sobra` e cole o conteúdo de `supabase/templates/magic_link.html`. O template precisa ter `{{ .Token }}`, senão o e-mail não traz o código.
-
-## 4. Vercel
+## 5. Vercel
 
 1. Em vercel.com → **Add New → Project**, importe o repositório `sobra` do GitHub. O framework é detectado (Next.js).
-2. Em **Settings → Environment Variables**, cadastre para **Production** e **Preview**:
+2. Em **Settings → Environment Variables**, cadastre para **Production** (e **Preview**, se for usar):
 
-   | Variável | Valor |
-   |---|---|
-   | `NEXT_PUBLIC_SUPABASE_URL` | Project URL do passo 1 |
-   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | chave anon/publishable |
-   | `SUPABASE_SERVICE_ROLE_KEY` | chave service_role/secret (marque como *Sensitive*) |
-   | `ALLOWED_EMAILS` | seu e-mail (vários separados por vírgula) |
+   | Variável | Valor | Marcar como *Sensitive* |
+   |---|---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | Project URL | não |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | chave anon/publishable | não |
+   | `DATABASE_URL` | URL do pooler com `sobra_app` (passo 2.7) | **sim** |
+   | `DATA_ENCRYPTION_KEY` | a chave do passo 1 | **sim** |
 
-3. Node.js: o `package.json` pede Node 24 (`engines`), e a Vercel usa essa versão.
+3. Node.js: o `package.json` pede Node 24 (`engines`).
 4. Faça o deploy e abra `https://<seu-app>.vercel.app`: deve ir direto para `/entrar`.
-
-## 5. Primeiro login e fechar o cadastro
-
-1. Entre com o Google (ou link por e-mail) usando o e-mail de `ALLOWED_EMAILS`.
-2. Depois do primeiro login, no Supabase: **Authentication → Sign In / Providers → desligue "Allow new users to sign up"**.
-
-   Isso é importante. O RLS libera os dados para qualquer usuário autenticado (SPEC: "Banco de dados") e o `ALLOWED_EMAILS` só vale dentro do app. Com o cadastro aberto, alguém poderia criar conta direto na API do Supabase e ler o banco pela chave pública.
 
 ## 6. Conferir (o "Pronto quando" da Parte 1)
 
 - [ ] CI verde no GitHub (aba Actions).
-- [ ] 7 tabelas com RLS ligado (Supabase → Table Editor, cadeado em cada tabela).
-- [ ] Seu e-mail entra; outro e-mail é recusado.
+- [ ] Seu e-mail entra (código por e-mail ou Google); outro e-mail não recebe código.
 - [ ] Sem sessão, qualquer página volta para `/entrar` e `https://<seu-app>.vercel.app/api/qualquer-coisa` responde 401.
-- [ ] Login funcionando no celular (abra o link do e-mail no mesmo aparelho em que pediu).
+- [ ] A chave pública não lê nada: `curl "https://<ref>.supabase.co/rest/v1/transacoes" -H "apikey: <anon>"` responde erro (permission denied ou 404).
+- [ ] Login funcionando no celular.
+- [ ] Depois de importar algo (Parte 2): no Table Editor do Supabase, as colunas `*_cifrado` aparecem como `v1.…` ilegível.
 
-## E-mail do link mágico
+## Local
 
-- **Local:** o Supabase local (`npx supabase start`) entrega no Mailpit em http://localhost:55424. Neste projeto as portas são 554xx para não colidir com outros projetos Supabase locais.
-- **Produção:** o e-mail padrão do Supabase só entrega para membros do time do projeto e tem limite baixo por hora, então o Google é o login principal. Se precisar de mais, configure um SMTP próprio (ex.: Resend) em **Authentication → Emails → SMTP Settings**, sem mudar código.
+`npm run docker` sobe tudo (Supabase local nas portas 554xx, para não colidir com outros projetos). O código de login chega no Mailpit, em http://localhost:55424. A chave local é gerada sozinha e é diferente da de produção.
+
+## E-mail em produção
+
+O e-mail padrão do Supabase só entrega para membros do time do projeto e tem limite baixo por hora, então o Google é o login principal. Se precisar de mais, configure um SMTP próprio (ex.: Resend) em **Authentication → Emails → SMTP Settings**, sem mudar código.

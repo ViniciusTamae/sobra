@@ -36,5 +36,5 @@ COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
 USER node
 EXPOSE 3000
-# Segredos (SUPABASE_SERVICE_ROLE_KEY, ALLOWED_EMAILS) só em tempo de execução: docker run --env-file .env.local
+# Segredos (DATABASE_URL, DATA_ENCRYPTION_KEY) só em tempo de execução: docker run --env-file .env.local
 CMD ["node", "server.js"]

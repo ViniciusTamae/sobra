@@ -52,7 +52,7 @@ export function LoginForm() {
     return (
       <div>
         <p className="text-[16px]">
-          Enviamos um código de 6 números para
+          Se este e-mail tiver acesso, enviamos um código de 6 números para
           <strong className="mt-1 block [overflow-wrap:anywhere]">{emailEnviado}</strong>
         </p>
         <form action={verificar} className="mt-5">
@@ -123,7 +123,8 @@ export function LoginForm() {
           inputMode="email"
           autoComplete="email"
           required
-          defaultValue={trocouEmail?.email}
+          // Depois de um erro o React limpa o formulário: devolve o que foi digitado.
+          defaultValue={(envio && !envio.ok ? envio.email : undefined) ?? trocouEmail?.email}
           placeholder="voce@email.com"
           className={campo}
         />
