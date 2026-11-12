@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ABAS, isAbaAtiva } from "./nav";
 import { Logo } from "./Logo";
+import { SairButton } from "./SairButton";
 
 /** Menu lateral do computador: logo + abas só com texto, ativa sublinhada. */
 export function SideNav() {
@@ -36,6 +37,7 @@ export function SideNav() {
           );
         })}
       </ul>
+      <SairButton className="mt-auto self-start text-[15px] text-apagado hover:text-texto" />
     </nav>
   );
 }
