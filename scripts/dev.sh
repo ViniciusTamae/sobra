@@ -30,4 +30,4 @@ echo "  App:      http://localhost:3000"
 echo "  E-mails:  $MAILPIT_URL   (o código de login chega aqui)"
 echo "  Banco:    http://127.0.0.1:55423   (Supabase Studio: dados aparecem cifrados)"
 echo ""
-exec docker compose up --build app
+exec docker compose up --build --renew-anon-volumes app   # renova node_modules do container quando as dependências mudam
