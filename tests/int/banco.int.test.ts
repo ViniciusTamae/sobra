@@ -121,7 +121,11 @@ describe("usuário do app (sobra_app)", () => {
 
     // O que um invasor com acesso total ao banco veria:
     const [bruto] = await admin`select * from transacoes where id = ${id}`;
-    const tudo = JSON.stringify(bruto);
+    // O hash é um HMAC em hex: pode conter qualquer sequência de dígitos por acaso, então fica fora da busca.
+    const semHash: Record<string, unknown> = { ...bruto };
+    delete semHash.hash;
+    const tudo = JSON.stringify(semHash);
+    for (const col of ["descricao_original_cifrada", "descricao_cifrada", "valor_cifrado"]) expect(bruto[col]).toMatch(/^v1\./);
     expect(tudo).not.toContain("IFOOD");
     expect(tudo).not.toContain("SECRETO");
     expect(tudo).not.toContain("4590");

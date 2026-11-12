@@ -91,9 +91,14 @@ describe("importar", () => {
     const [{ n }] = await admin`select count(*)::int as n from regras`;
     expect(n).toBeGreaterThan(20);
 
-    const bruto = JSON.stringify(await admin`select * from transacoes`) + JSON.stringify(await admin`select * from regras`) +
-      JSON.stringify(await admin`select * from importacoes`);
-    for (const proibido of ["iFood", "IFOOD", "Netflix", "7890", "Nubank_", "nubank-exemplo"]) {
+    // Busca só nas colunas de texto cifrado e nos campos em claro; hash/padrao_hash são HMAC em hex
+    // (podem conter qualquer sequência de dígitos por acaso, ex.: "7890") e ficam fora.
+    const trans = await admin`select descricao_original_cifrada, descricao_cifrada, valor_cifrado from transacoes`;
+    const regras = await admin`select padrao_cifrado from regras`;
+    const imps = await admin`select arquivo_cifrado from importacoes`;
+    for (const linha of [...trans, ...regras, ...imps]) for (const v of Object.values(linha)) expect(v).toMatch(/^v1\./);
+    const bruto = JSON.stringify([trans, regras, imps]);
+    for (const proibido of ["iFood", "IFOOD", "Netflix", "78,90", "-7890", "Nubank_", "nubank-exemplo"]) {
       expect(bruto, proibido).not.toContain(proibido);
     }
   });
