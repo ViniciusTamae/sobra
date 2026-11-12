@@ -1,8 +1,130 @@
-<div style="font-family: Arial, Helvetica, sans-serif; color: #1A1916; background: #F6F1E8; padding: 32px; max-width: 480px;">
-  <p style="font-size: 26px; font-weight: 900; margin: 0 0 24px;">sobra</p>
-  <p style="font-size: 16px; margin: 0 0 8px;">Seu código para entrar:</p>
-  <p style="font-size: 40px; font-weight: 900; letter-spacing: 8px; margin: 0 0 24px; font-variant-numeric: tabular-nums;">{{ .Token }}</p>
-  <p style="font-size: 14px; color: #5E584D; margin: 0 0 24px;">Digite o código na tela do Sobra. Ele vale por 1 hora e só pode ser usado uma vez.</p>
-  <p style="font-size: 14px; color: #5E584D; margin: 0;">Ou, se estiver no mesmo aparelho, <a href="{{ .ConfirmationURL }}" style="color: #C8452A; font-weight: 700;">entre por este link</a>.</p>
-  <p style="font-size: 12px; color: #5E584D; margin: 24px 0 0;">Não pediu este código? Ignore este e-mail.</p>
-</div>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Seu código do Sobra</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 0; }
+  a { text-decoration: none; }
+  .logo { font-stretch: 125%; }
+  .titulo { font-stretch: 75%; }
+  @media (max-width: 520px) {
+    .miolo { padding: 28px 24px 8px !important; }
+    .rodape { padding: 20px 24px 28px !important; }
+    .codigo { font-size: 38px !important; letter-spacing: 8px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .fora { background: #12110F !important; }
+    .cartao { background: #1A1916 !important; }
+    .texto { color: #F3EEE4 !important; }
+    .apagado { color: #ADA698 !important; }
+    .caixa { background: #24221E !important; border-color: #38352F !important; }
+    .linha { border-color: #38352F !important; }
+  }
+</style>
+</head>
+<body style="margin:0; padding:0; background:#EFE8DC;">
+  <!-- Prévia na caixa de entrada -->
+  <div style="display:none; max-height:0; overflow:hidden; opacity:0; color:transparent;">
+    Seu código: {{ .Token }} · vale por 1 hora e só funciona uma vez.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="fora" style="background:#EFE8DC;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="cartao"
+               style="max-width:480px; background:#F6F1E8; border-radius:12px; overflow:hidden;">
+
+          <!-- Faixa com as cores das categorias -->
+          <tr>
+            <td style="padding:0; font-size:0; line-height:0;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="29%" height="8" style="background:#C8452A;"></td>
+                  <td width="20%" height="8" style="background:#E9A93B;"></td>
+                  <td width="14%" height="8" style="background:#2E5EAA;"></td>
+                  <td width="13%" height="8" style="background:#8E4162;"></td>
+                  <td width="9%" height="8" style="background:#4E7D4D;"></td>
+                  <td width="15%" height="8" style="background:#A39A8A;"></td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="miolo" style="padding:36px 40px 8px; font-family:'Archivo', Arial, Helvetica, sans-serif;">
+              <p class="logo texto" style="margin:0 0 32px; font-size:26px; font-weight:900; letter-spacing:-0.5px; color:#1A1916;">sobra</p>
+
+              <h1 class="titulo texto" style="margin:0 0 8px; font-size:30px; line-height:1.1; font-weight:900; color:#1A1916;">
+                Seu código para entrar
+              </h1>
+              <p class="apagado" style="margin:0 0 24px; font-size:16px; line-height:1.5; color:#5E584D;">
+                Digite estes 6 números na tela do Sobra.
+              </p>
+
+              <!-- Código -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" class="caixa"
+                      style="background:#EDE6D9; border:1px solid #DDD5C6; border-radius:12px; padding:22px 12px;">
+                    <span class="codigo texto"
+                          style="font-family:'Archivo', Arial, Helvetica, sans-serif; font-size:44px; font-weight:900; letter-spacing:12px; color:#1A1916; font-variant-numeric:tabular-nums; white-space:nowrap;">{{ .Token }}</span>
+                  </td>
+                </tr>
+              </table>
+              <p class="apagado" style="margin:12px 0 0; font-size:13px; line-height:1.5; color:#5E584D; text-align:center;">
+                Vale por 1 hora e só funciona uma vez.
+              </p>
+
+              <!-- Ou -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0;">
+                <tr>
+                  <td class="linha" style="border-top:1px solid #DDD5C6; font-size:0; line-height:0;" width="45%">&nbsp;</td>
+                  <td class="apagado" align="center" style="font-size:13px; color:#5E584D; padding:0 12px; white-space:nowrap;">ou</td>
+                  <td class="linha" style="border-top:1px solid #DDD5C6; font-size:0; line-height:0;" width="45%">&nbsp;</td>
+                </tr>
+              </table>
+
+              <!-- Botão -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" style="border-radius:8px; background:#C8452A;">
+                    <a href="{{ .ConfirmationURL }}"
+                       style="display:block; padding:16px 20px; font-family:'Archivo', Arial, Helvetica, sans-serif; font-size:17px; font-weight:800; color:#FFFFFF; border-radius:8px;">
+                      Entrar com um toque
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p class="apagado" style="margin:10px 0 0; font-size:13px; line-height:1.5; color:#5E584D; text-align:center;">
+                Funciona se você abrir no mesmo aparelho em que pediu o código.
+              </p>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="rodape" style="padding:28px 40px 32px; font-family:'Archivo', Arial, Helvetica, sans-serif;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr><td class="linha" style="border-top:1px solid #DDD5C6; padding-top:20px;">
+                  <p class="apagado" style="margin:0; font-size:13px; line-height:1.6; color:#5E584D;">
+                    <strong class="texto" style="color:#1A1916;">Não foi você?</strong> Pode ignorar este e-mail: sem o código ninguém entra.
+                    Nunca peça nem passe este código para ninguém.
+                  </p>
+                </td></tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <p class="apagado" style="margin:16px 0 0; font-family:Arial, Helvetica, sans-serif; font-size:12px; color:#5E584D;">
+          Sobra · acesso restrito
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
