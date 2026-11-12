@@ -28,6 +28,7 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Nenhum extrato real em tests/fixtures.
 
 ## Comandos
+- npm run docker (Supabase local + app em Docker, hot reload) | npm run docker:prod (imagem de produção)
 - npm run dev | npm run check | npm run test | npm run test:int | npm run test:e2e | npm run ci
 - npx supabase start (banco local para testes)
 - npx supabase db push (aplica migrations) | npx supabase gen types typescript (gera lib/types)

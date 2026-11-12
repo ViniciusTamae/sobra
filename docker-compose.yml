@@ -1,0 +1,30 @@
+# Sobra local: `npm run docker` (ou `bash scripts/dev.sh`).
+# O banco/login/Mailpit é o Supabase local, que o próprio CLI do Supabase sobe em Docker (portas 554xx).
+services:
+  app:
+    build:
+      context: .
+      target: dev
+    # Rede do host (Linux): o navegador e o servidor enxergam o Supabase no mesmo 127.0.0.1:55421.
+    network_mode: host
+    env_file: .env.local
+    volumes:
+      - .:/app                 # código do seu computador → hot reload
+      - /app/node_modules      # node_modules do container (Linux/Node 24)
+      - /app/.next             # cache de build do container
+    restart: unless-stopped
+
+  # Build de produção, para conferir antes do deploy: `npm run docker:prod`
+  prod:
+    profiles: [prod]
+    build:
+      context: .
+      target: prod
+      network: host
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    network_mode: host
+    env_file: .env.local
+    environment:
+      PORT: "3001"

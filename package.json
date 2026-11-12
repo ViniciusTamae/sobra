@@ -14,7 +14,9 @@
     "check": "npm run typecheck && npm run lint && npm run test",
     "ci": "npm run check && npm run test:int && npm run build && npm run test:e2e",
     "db:reset": "supabase db reset",
-    "db:types": "supabase gen types typescript 2>/dev/null > lib/types.ts && prettier --write lib/types.ts"
+    "db:types": "supabase gen types typescript 2>/dev/null > lib/types.ts && prettier --write lib/types.ts",
+    "docker": "bash scripts/dev.sh",
+    "docker:prod": "docker compose --env-file .env.local --profile prod up --build prod"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
