@@ -85,3 +85,26 @@ test("APIs do resumo e configurações exigem sessão e validam", async ({ page,
   expect((await page.request.patch("/api/configuracoes", { data: { mesesReserva: 99 } })).status()).toBe(400);
   expect((await page.request.patch("/api/configuracoes", { data: {} })).status()).toBe(400);
 });
+
+test("fatura com vencimento no nome conta no mês do vencimento", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await page.goto("/importar");
+  const { readFileSync } = await import("node:fs");
+  await page.getByLabel("Arquivo do extrato").setInputFiles({
+    name: "Nubank_2026-11-06.csv",
+    mimeType: "text/csv",
+    buffer: readFileSync(fixture("nubank-exemplo.csv")),
+  });
+  await expect(page.getByText(/vence 06\/11/)).toBeVisible();
+  await page.getByRole("button", { name: "Importar 15 gastos" }).click();
+  await expect(page.getByRole("link", { name: "Ver gastos de novembro" })).toBeVisible();
+
+  // Outubro (mês das compras) fica vazio; novembro (vencimento) tem a fatura, com as datas reais na lista
+  await page.goto("/?mes=2026-10");
+  await expect(page.getByRole("heading", { name: "Nada em outubro ainda" })).toBeVisible();
+  await page.goto("/?mes=2026-11");
+  await expect(page.getByRole("heading", { name: "Faltou este mês" })).toBeVisible();
+  await expect(page.getByRole("main").getByText("R$ 2.285", { exact: true })).toBeVisible();
+  await page.goto("/gastos?mes=2026-11");
+  await expect(page.getByRole("main").getByText(/31\/10|SÁB, 31 OUT/).filter({ visible: true }).first()).toBeVisible();
+});

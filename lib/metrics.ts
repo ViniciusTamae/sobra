@@ -6,10 +6,12 @@
  * - Entrou = valores positivos da CONTA (PIX recebido, salário…), fora pagamento de fatura.
  * - Saiu = gastos (valores negativos). Positivo no CARTÃO é estorno: abate o gasto, não é renda.
  * - Transações com ignorarNoTotal (pagamento de fatura) ficam fora de tudo.
+ * - O mês de cada transação é o de referência (`mes`): no cartão, o mês em que a fatura vence.
  */
 
 export type TransacaoMetrica = {
-  data: string; // AAAA-MM-DD
+  data: string; // AAAA-MM-DD (data real da compra)
+  mes: string; // AAAA-MM em que conta nos totais (cartão: mês do vencimento da fatura)
   descricao: string; // normalizada
   descricaoOriginal: string;
   valorCentavos: number;
@@ -36,7 +38,7 @@ export const SEM_CATEGORIA = {
 };
 export const COR_OUTROS = "var(--cat-outros)";
 
-const doMes = (ts: TransacaoMetrica[], mes: string) => ts.filter((t) => t.data.startsWith(mes) && !t.ignorarNoTotal);
+const doMes = (ts: TransacaoMetrica[], mes: string) => ts.filter((t) => t.mes === mes && !t.ignorarNoTotal);
 const ehEstorno = (t: TransacaoMetrica) => t.valorCentavos > 0 && t.contaTipo === "cartao";
 const ehGasto = (t: TransacaoMetrica) => t.valorCentavos < 0;
 const ehEntrada = (t: TransacaoMetrica) => t.valorCentavos > 0 && t.contaTipo === "conta";
@@ -50,7 +52,7 @@ export function mesAnterior(mes: string, n = 1): string {
 
 /** Meses (AAAA-MM) que têm alguma transação, do mais recente ao mais antigo. */
 export function mesesComDados(ts: TransacaoMetrica[]): string[] {
-  return [...new Set(ts.map((t) => t.data.slice(0, 7)))].sort().reverse();
+  return [...new Set(ts.map((t) => t.mes))].sort().reverse();
 }
 
 export type Totais = { entrouCentavos: number; saiuCentavos: number; sobrouCentavos: number };
@@ -209,12 +211,12 @@ export type Recorrente = { descricao: string; categoria: string | null; valorMen
 export function recorrentes(ts: TransacaoMetrica[], mes: string): Recorrente[] {
   const porDescricao = new Map<string, TransacaoMetrica[]>();
   for (const t of ts) {
-    if (t.ignorarNoTotal || !ehGasto(t) || t.data.slice(0, 7) > mes) continue;
+    if (t.ignorarNoTotal || !ehGasto(t) || t.mes > mes) continue;
     porDescricao.set(t.descricao, [...(porDescricao.get(t.descricao) ?? []), t]);
   }
   const r: Recorrente[] = [];
   for (const lista of porDescricao.values()) {
-    const meses = new Set(lista.map((t) => t.data.slice(0, 7)));
+    const meses = new Set(lista.map((t) => t.mes));
     if (meses.size < 2 || lista.length !== meses.size) continue;
     if (!meses.has(mes) && !meses.has(mesAnterior(mes))) continue;
     const valores = lista.map((t) => -t.valorCentavos).sort((a, b) => a - b);
@@ -253,13 +255,13 @@ export type ResumoMes = {
 export function resumoDoMes(ts: TransacaoMetrica[], mes: string, cfg: { mesesReserva: number; reservaAtualCentavos: number }): ResumoMes {
   const totais = totaisDoMes(ts, mes);
   const anterior = mesAnterior(mes);
-  const temAnterior = ts.some((t) => t.data.startsWith(anterior));
+  const temAnterior = ts.some((t) => t.mes === anterior);
   const totaisAnt = temAnterior ? totaisDoMes(ts, anterior) : null;
   const porCategoria = gastosPorCategoria(ts, mes);
   return {
     mes,
     mesAnterior: anterior,
-    temDados: ts.some((t) => t.data.startsWith(mes)),
+    temDados: ts.some((t) => t.mes === mes),
     totais,
     totaisMesAnterior: totaisAnt,
     variacaoSobraPct: totaisAnt ? variacao(totais.sobrouCentavos, totaisAnt.sobrouCentavos) : null,

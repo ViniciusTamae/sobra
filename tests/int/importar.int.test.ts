@@ -12,7 +12,7 @@ const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} }); // banc
 
 function entrada(nomeFixture: string, nomeArquivo = nomeFixture): EntradaImportacao {
   const r = lerExtrato(nomeArquivo, readFileSync(new URL(`../fixtures/${nomeFixture}`, import.meta.url), "utf8"));
-  return { arquivo: nomeArquivo, tipo: r.tipo, formato: r.formato, faturaAberta: false, transacoes: r.transacoes };
+  return { arquivo: nomeArquivo, tipo: r.tipo, formato: r.formato, faturaAberta: false, vencimento: r.vencimento, transacoes: r.transacoes };
 }
 
 beforeAll(() => {
@@ -145,5 +145,41 @@ describe("lista de gastos", () => {
     expect(await excluirTransacao(id)).toBe(true);
     expect(await excluirTransacao(id)).toBe(false);
     expect(await listarTransacoes({ mes: "2026-10", busca: "feira" })).toEqual([]);
+  });
+});
+
+describe("mês de referência", () => {
+  it("fatura com vencimento no nome: todos os gastos contam no mês do vencimento", async () => {
+    // Compras de 05/10 a 31/10, fatura vence 06/11 → tudo em novembro
+    await importar(entrada("nubank-exemplo.csv", "Nubank_2026-11-06.csv"));
+    expect(await mesesComDados()).toEqual(["2026-11"]);
+    expect(await listarTransacoes({ mes: "2026-10" })).toEqual([]);
+    const nov = await listarTransacoes({ mes: "2026-11" });
+    expect(nov).toHaveLength(15);
+    expect(nov.every((t) => t.mes === "2026-11")).toBe(true);
+    expect(nov.find((t) => t.descricaoOriginal === "Fiap")?.data).toBe("2026-10-20"); // data real preservada
+  });
+
+  it("sem vencimento (arquivo sem data no nome): mês da própria compra", async () => {
+    await importar(entrada("nubank-exemplo.csv", "fatura.csv"));
+    expect(await mesesComDados()).toEqual(["2026-10"]);
+  });
+
+  it("reimportar com o vencimento corrige o mês do que já existia, sem duplicar", async () => {
+    await importar(entrada("nubank-exemplo.csv", "fatura.csv"));
+    const r = await importar(entrada("nubank-exemplo.csv", "Nubank_2026-11-06.csv"));
+    expect(r).toMatchObject({ inseridas: 0, existiam: 15, mesCorrigido: 15 });
+    expect(await mesesComDados()).toEqual(["2026-11"]);
+    expect(await importar(entrada("nubank-exemplo.csv", "Nubank_2026-11-06.csv"))).toMatchObject({ mesCorrigido: 0 });
+  });
+
+  it("extrato da conta sempre usa o mês da transação", async () => {
+    await importar(entrada("nubank-conta-exemplo.csv", "Nubank_2026-12-06.csv"));
+    expect(await mesesComDados()).toEqual(["2026-10"]);
+  });
+
+  it("+ Gasto conta no mês da data", async () => {
+    await criarTransacao({ data: "2026-09-15", descricao: "Feira", valorCentavos: -1000, categoriaId: null, contaId: 3 });
+    expect(await mesesComDados()).toEqual(["2026-09"]);
   });
 });

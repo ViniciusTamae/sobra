@@ -114,9 +114,9 @@ describe("usuário do app (sobra_app)", () => {
     const descricao = "IFOOD *RESTAURANTE SECRETO";
     const chave = `2026-10-03|${descricao}|-4590|1`;
     const [{ id }] = await db()`
-      insert into transacoes (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, origem_categoria, hash)
+      insert into transacoes (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, origem_categoria, hash, mes_referencia)
       values ('2026-10-03', ${cifrar(descricao, "transacoes.descricao_original")}, ${cifrar("IFOOD RESTAURANTE SECRETO", "transacoes.descricao")},
-              ${cifrarCentavos(-4590, "transacoes.valor")}, 1, 'manual', ${hmac(chave, "transacoes.hash")})
+              ${cifrarCentavos(-4590, "transacoes.valor")}, 1, 'manual', ${hmac(chave, "transacoes.hash")}, '2026-10')
       returning id`;
 
     // O que um invasor com acesso total ao banco veria:
@@ -133,8 +133,8 @@ describe("usuário do app (sobra_app)", () => {
 
     // HMAC único impede importar a mesma linha duas vezes:
     await expect(db()`
-      insert into transacoes (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, origem_categoria, hash)
-      values ('2026-10-03', 'v1.a.b.c', 'v1.a.b.c', 'v1.a.b.c', 1, 'manual', ${hmac(chave, "transacoes.hash")})`).rejects.toThrow(/duplicate key/);
+      insert into transacoes (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, origem_categoria, hash, mes_referencia)
+      values ('2026-10-03', 'v1.a.b.c', 'v1.a.b.c', 'v1.a.b.c', 1, 'manual', ${hmac(chave, "transacoes.hash")}, '2026-10')`).rejects.toThrow(/duplicate key/);
 
     await db()`delete from transacoes where id = ${id}`;
   });

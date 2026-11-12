@@ -20,6 +20,7 @@ function payload(l: Leitura) {
     tipo: l.r.tipo,
     formato: l.r.formato,
     faturaAberta: l.faturaAberta,
+    ...(l.r.vencimento ? { vencimento: l.r.vencimento } : {}),
     transacoes: l.r.transacoes,
   };
 }
@@ -85,7 +86,7 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<"lendo" | "importando" | null>(null);
-  const [concluido, setConcluido] = useState<{ inseridas: number; mes: string } | null>(null);
+  const [concluido, setConcluido] = useState<{ inseridas: number; mesCorrigido: number; mes: string } | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [verTodos, setVerTodos] = useState(false);
   const [arrastando, setArrastando] = useState(false);
@@ -136,9 +137,10 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
     setOcupado("importando");
     setErro(null);
     try {
-      const r = await postar<{ inseridas: number }>("/api/importar", payload(leitura));
-      const mes = leitura.r.transacoes.reduce((m, t) => (t.data > m ? t.data : m), "").slice(0, 7);
-      setConcluido({ inseridas: r.inseridas, mes });
+      const r = await postar<{ inseridas: number; mesCorrigido: number }>("/api/importar", payload(leitura));
+      // Fatura do cartão conta no mês do vencimento; extrato, no mês da transação mais recente.
+      const mes = leitura.r.vencimento?.slice(0, 7) ?? leitura.r.transacoes.reduce((m, t) => (t.data > m ? t.data : m), "").slice(0, 7);
+      setConcluido({ inseridas: r.inseridas, mesCorrigido: r.mesCorrigido, mes });
       setLeitura(null);
       setPrevia(null);
       router.refresh();
@@ -222,7 +224,8 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[16px] font-bold">{leitura.nome}</p>
                 <p className="text-[14px] text-apagado">
-                  {leitura.r.descricaoTipo} · {plural(leitura.r.transacoes.length, "linha")}
+                  {leitura.r.descricaoTipo}
+                  {leitura.r.vencimento && <> · vence {dataCurta(leitura.r.vencimento)}</>} · {plural(leitura.r.transacoes.length, "linha")}
                 </p>
               </div>
               <button
@@ -246,6 +249,11 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
               <p className="text-[20px] font-bold">
                 {concluido.inseridas === 0 ? "Nada novo: tudo já estava no Sobra." : `${plural(concluido.inseridas, "transação importada", "transações importadas")}.`}
               </p>
+              {concluido.mesCorrigido > 0 && (
+                <p className="mt-1 text-[14px] text-apagado">
+                  {plural(concluido.mesCorrigido, "gasto que já existia passou", "gastos que já existiam passaram")} a contar em {nomeMes(concluido.mes, true)}, o mês do vencimento da fatura.
+                </p>
+              )}
               <div className="mt-4 flex flex-wrap gap-3">
                 <Link href={`/gastos?mes=${concluido.mes}`} className="inline-flex min-h-11 items-center rounded-campo bg-texto px-5 font-semibold text-fundo">
                   Ver gastos de {nomeMes(concluido.mes, true)}

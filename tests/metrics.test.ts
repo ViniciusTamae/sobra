@@ -34,10 +34,12 @@ function t(
   conta: "cartao" | "conta",
   cat: keyof typeof CAT | null,
   ignorar = false,
+  mes = data.slice(0, 7),
 ): TransacaoMetrica {
   const c = cat ? CAT[cat] : null;
   return {
     data,
+    mes,
     descricao: descricao.toUpperCase(),
     descricaoOriginal: descricao,
     valorCentavos: Math.round(reais * 100),
@@ -280,5 +282,30 @@ describe("resumoDoMes", () => {
   it("mês sem dados e sem mês anterior", () => {
     const r = resumoDoMes(TS, "2027-01", { mesesReserva: 6, reservaAtualCentavos: 0 });
     expect(r).toMatchObject({ temDados: false, totaisMesAnterior: null, variacaoSobraPct: null, taxaPoupancaPct: null, legenda: [] });
+  });
+});
+
+describe("mês de referência (cartão conta no mês do vencimento da fatura)", () => {
+  // Fatura que vence em 06/12 com compras de 30/10 a 09/11: tudo conta em dezembro.
+  const fatura = [
+    t("2026-10-30", "Loja - Parcela 4/10", -100, "cartao", "compras", false, "2026-12"),
+    t("2026-11-05", "Pagamento recebido", 3000, "cartao", null, true, "2026-12"),
+    t("2026-11-09", "iFood", -44.53, "cartao", "delivery", false, "2026-12"),
+  ];
+
+  it("os gastos entram no mês de referência, não no mês da compra", () => {
+    expect(totaisDoMes(fatura, "2026-12").saiuCentavos).toBe(14453);
+    expect(totaisDoMes(fatura, "2026-10").saiuCentavos).toBe(0);
+    expect(totaisDoMes(fatura, "2026-11").saiuCentavos).toBe(0);
+  });
+
+  it("maiores gastos mostram a data real da compra", () => {
+    expect(maioresGastos(fatura, "2026-12").map((g) => g.data)).toEqual(["2026-10-30", "2026-11-09"]);
+  });
+
+  it("o mês anterior e os meses com dados seguem o mês de referência", () => {
+    const r = resumoDoMes(fatura, "2026-12", { mesesReserva: 6, reservaAtualCentavos: 0 });
+    expect(r.temDados).toBe(true);
+    expect(r.totaisMesAnterior).toBeNull();
   });
 });

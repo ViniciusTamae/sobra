@@ -153,6 +153,7 @@ export type Database = {
           linhas_novas: number;
           periodo_fim: string | null;
           periodo_inicio: string | null;
+          vencimento: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -166,6 +167,7 @@ export type Database = {
           linhas_novas: number;
           periodo_fim?: string | null;
           periodo_inicio?: string | null;
+          vencimento?: string | null;
         };
         Update: {
           arquivo_cifrado?: string;
@@ -178,6 +180,7 @@ export type Database = {
           linhas_novas?: number;
           periodo_fim?: string | null;
           periodo_inicio?: string | null;
+          vencimento?: string | null;
         };
         Relationships: [
           {
@@ -235,6 +238,7 @@ export type Database = {
           id: number;
           ignorar_no_total: boolean;
           importacao_id: number | null;
+          mes_referencia: string;
           origem_categoria: string;
           precisa_revisao: boolean;
           valor_cifrado: string;
@@ -252,6 +256,7 @@ export type Database = {
           id?: number;
           ignorar_no_total?: boolean;
           importacao_id?: number | null;
+          mes_referencia: string;
           origem_categoria: string;
           precisa_revisao?: boolean;
           valor_cifrado: string;
@@ -268,6 +273,7 @@ export type Database = {
           id?: number;
           ignorar_no_total?: boolean;
           importacao_id?: number | null;
+          mes_referencia?: string;
           origem_categoria?: string;
           precisa_revisao?: boolean;
           valor_cifrado?: string;

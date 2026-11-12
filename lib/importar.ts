@@ -13,6 +13,8 @@ export const entradaImportacao = z.object({
   tipo: z.enum(["cartao", "conta"]),
   formato: z.enum(["csv", "ofx"]),
   faturaAberta: z.boolean().default(false),
+  /** Vencimento da fatura (cartão). Define o mês em que os gastos contam. */
+  vencimento: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/).optional(),
   transacoes: z
     .array(
       z.object({
@@ -27,6 +29,14 @@ export const entradaImportacao = z.object({
     .max(5000),
 });
 export type EntradaImportacao = z.infer<typeof entradaImportacao>;
+
+/**
+ * Mês em que a transação conta nos totais: no cartão com vencimento conhecido, o mês do vencimento
+ * (quando o dinheiro sai da conta); nos outros casos, o mês da própria data.
+ */
+export function mesDeReferencia(e: Pick<EntradaImportacao, "tipo" | "vencimento">, data: string): string {
+  return e.tipo === "cartao" && e.vencimento ? e.vencimento.slice(0, 7) : data.slice(0, 7);
+}
 
 export type Situacao = "novo" | "existe" | "revisar";
 export type LinhaPrevia = {
@@ -96,35 +106,47 @@ export async function previaImportacao(e: EntradaImportacao): Promise<Previa> {
 }
 
 /** POST /api/importar: salva só as novas, cifradas, numa transação só. */
-export async function importar(e: EntradaImportacao): Promise<{ importacaoId: number; inseridas: number; existiam: number }> {
+export async function importar(
+  e: EntradaImportacao,
+): Promise<{ importacaoId: number; inseridas: number; existiam: number; mesCorrigido: number }> {
   return db().begin(async (tx) => {
     const sql = tx as unknown as postgres.Sql;
     const { contaId, linhas } = await calcular(sql, e, true);
     const datas = e.transacoes.map((t) => t.data).sort();
 
     const [imp] = await sql<{ id: number }[]>`
-      insert into importacoes (arquivo_cifrado, conta_id, formato, linhas_lidas, linhas_novas, fatura_aberta, periodo_inicio, periodo_fim)
+      insert into importacoes
+        (arquivo_cifrado, conta_id, formato, linhas_lidas, linhas_novas, fatura_aberta, periodo_inicio, periodo_fim, vencimento)
       values (${cifrar(e.arquivo, CTX.arquivo)}, ${contaId}, ${e.formato}, ${e.transacoes.length}, 0, ${e.faturaAberta},
-              ${datas[0]}, ${datas[datas.length - 1]})
+              ${datas[0]}, ${datas[datas.length - 1]}, ${e.vencimento ?? null})
       returning id`;
 
     let inseridas = 0;
+    let mesCorrigido = 0;
     for (const l of linhas) {
-      if (l.situacao === "existe") continue;
       const t = e.transacoes[l.indice];
+      const mes = mesDeReferencia(e, t.data);
+      if (l.situacao === "existe") {
+        // Reimportar a fatura com o vencimento conhecido corrige o mês das linhas que já existiam.
+        if (e.tipo === "cartao" && e.vencimento) {
+          const r = await sql`update transacoes set mes_referencia = ${mes} where hash = ${l.hash} and mes_referencia <> ${mes}`;
+          mesCorrigido += r.count;
+        }
+        continue;
+      }
       const r = await sql`
         insert into transacoes
           (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, categoria_id,
-           origem_categoria, precisa_revisao, ignorar_no_total, importacao_id, hash)
+           origem_categoria, precisa_revisao, ignorar_no_total, importacao_id, hash, mes_referencia)
         values
           (${t.data}, ${cifrar(t.descricaoOriginal, CTX.descricaoOriginal)}, ${cifrar(l.descricao, CTX.descricao)},
            ${cifrarCentavos(t.valorCentavos, CTX.valor)}, ${contaId}, ${l.categoriaId},
-           'regra', ${l.situacao === "revisar"}, ${t.ignorarNoTotal}, ${imp.id}, ${l.hash})
+           'regra', ${l.situacao === "revisar"}, ${t.ignorarNoTotal}, ${imp.id}, ${l.hash}, ${mes})
         on conflict (hash) do nothing`;
       inseridas += r.count;
     }
 
     await sql`update importacoes set linhas_novas = ${inseridas} where id = ${imp.id}`;
-    return { importacaoId: imp.id, inseridas, existiam: e.transacoes.length - inseridas };
+    return { importacaoId: imp.id, inseridas, existiam: e.transacoes.length - inseridas, mesCorrigido };
   });
 }

@@ -8,6 +8,8 @@ import { normalizarDescricao } from "@/lib/parse/normalize";
 export type Transacao = {
   id: number;
   data: string;
+  /** Mês em que conta nos totais (AAAA-MM): no cartão, o mês do vencimento da fatura. */
+  mes: string;
   descricaoOriginal: string;
   descricao: string;
   valorCentavos: number;
@@ -67,32 +69,22 @@ export async function listarContas(): Promise<Conta[]> {
 /** Meses com transações, do mais recente para o mais antigo (AAAA-MM). */
 export async function mesesComDados(): Promise<string[]> {
   const r = await db()<{ mes: string }[]>`
-    select distinct to_char(data, 'YYYY-MM') as mes from transacoes order by mes desc`;
+    select distinct mes_referencia as mes from transacoes order by mes desc`;
   return r.map((x) => x.mes);
 }
 
-function limitesDoMes(mes: string) {
-  const [a, m] = mes.split("-").map(Number);
-  const fim = new Date(Date.UTC(a, m, 0)).getUTCDate();
-  return { inicio: `${mes}-01`, fim: `${mes}-${String(fim).padStart(2, "0")}` };
-}
-
-/** Transações do mês, decifradas no servidor. Busca e filtro rodam aqui (o banco só vê texto cifrado). */
+/** Transações do mês (de referência), decifradas no servidor. Busca e filtro rodam aqui (o banco só vê texto cifrado). */
 export async function listarTransacoes(f: FiltroTransacoes): Promise<Transacao[]> {
-  const { inicio, fim } = limitesDoMes(f.mes);
-  return aplicarFiltro(await listarPeriodo(inicio, fim), f);
+  return aplicarFiltro(await listarMeses(f.mes, f.mes), f);
 }
 
-/** Do primeiro dia de `mesInicio` ao último dia de `mesFim` (AAAA-MM), decifradas. */
+/** Meses de referência de `mesInicio` a `mesFim` (AAAA-MM), decifradas. */
 export async function listarMeses(mesInicio: string, mesFim: string): Promise<Transacao[]> {
-  return listarPeriodo(limitesDoMes(mesInicio).inicio, limitesDoMes(mesFim).fim);
-}
-
-async function listarPeriodo(inicio: string, fim: string): Promise<Transacao[]> {
   const linhas = await db()<
     {
       id: number;
       data: string;
+      mes_referencia: string;
       descricao_original_cifrada: string;
       descricao_cifrada: string;
       valor_cifrado: string;
@@ -108,19 +100,20 @@ async function listarPeriodo(inicio: string, fim: string): Promise<Transacao[]> 
       origem_categoria: "regra" | "ia" | "manual";
     }[]
   >`
-    select t.id, to_char(t.data, 'YYYY-MM-DD') as data, t.descricao_original_cifrada, t.descricao_cifrada, t.valor_cifrado,
+    select t.id, to_char(t.data, 'YYYY-MM-DD') as data, t.mes_referencia, t.descricao_original_cifrada, t.descricao_cifrada, t.valor_cifrado,
            t.conta_id, c.nome as conta_nome, c.tipo as conta_tipo,
            t.categoria_id, k.nome as categoria_nome, k.cor as categoria_cor, k.tipo as categoria_tipo,
            t.precisa_revisao, t.ignorar_no_total, t.origem_categoria
       from transacoes t
       join contas c on c.id = t.conta_id
       left join categorias k on k.id = t.categoria_id
-     where t.data between ${inicio} and ${fim}
+     where t.mes_referencia between ${mesInicio} and ${mesFim}
      order by t.data desc, t.id desc`;
 
   return linhas.map((l) => ({
     id: l.id,
     data: l.data,
+    mes: l.mes_referencia,
     descricaoOriginal: decifrar(l.descricao_original_cifrada, CTX.descricaoOriginal),
     descricao: decifrar(l.descricao_cifrada, CTX.descricao),
     valorCentavos: decifrarCentavos(l.valor_cifrado, CTX.valor),
@@ -178,11 +171,11 @@ export function resumirFiltro(lista: Transacao[]): ResumoFiltro {
 export async function criarTransacao(n: NovaTransacao): Promise<{ id: number }> {
   const [r] = await db()<{ id: number }[]>`
     insert into transacoes
-      (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, categoria_id, origem_categoria, hash)
+      (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, categoria_id, origem_categoria, hash, mes_referencia)
     values
       (${n.data}, ${cifrar(n.descricao, CTX.descricaoOriginal)}, ${cifrar(normalizarDescricao(n.descricao), CTX.descricao)},
        ${cifrarCentavos(n.valorCentavos, CTX.valor)}, ${n.contaId}, ${n.categoriaId}, 'manual',
-       ${hmac(`manual|${randomUUID()}`, CTX.hash)})
+       ${hmac(`manual|${randomUUID()}`, CTX.hash)}, ${n.data.slice(0, 7)})
     returning id`;
   return r;
 }
