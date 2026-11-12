@@ -6,6 +6,7 @@ import { SegmentedBar } from "@/components/SegmentedBar";
 import { FiltrosGastos } from "@/components/gastos/FiltrosGastos";
 import { ListaDeGastos } from "@/components/gastos/ListaDeGastos";
 import { NovoGasto } from "@/components/gastos/NovoGasto";
+import { ParaRevisar } from "@/components/gastos/ParaRevisar";
 import { hojeSP, plural, reais, reaisInteiros } from "@/lib/format";
 import {
   aplicarFiltro,
@@ -34,7 +35,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
   const doMes = await listarTransacoes({ mes });
   const lista = aplicarFiltro(doMes, f);
   const resumo = resumirFiltro(lista);
-  const semCategoria = doMes.filter((t) => t.categoriaId === null && !t.ignorarNoTotal).length;
+  const pendentes = doMes.filter((t) => t.categoriaId === null && !t.ignorarNoTotal);
+  const semCategoria = pendentes.length;
+  const opcoesCategoria = categorias.map(({ id, nome, cor }) => ({ id, nome, cor }));
 
   // Chips: categorias que aparecem no mês, da que mais gastou para a que menos.
   const chips = resumirFiltro(doMes)
@@ -81,7 +84,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
               </Link>
             )}
           </div>
-          <ListaDeGastos transacoes={lista} />
+          <ListaDeGastos transacoes={lista} categorias={opcoesCategoria} />
         </div>
 
         {/* Computador: painel com total, barra e "Para revisar" */}
@@ -100,23 +103,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
             </p>
           )}
           <div className="mt-6 border-t border-linha pt-6">
-            <section className="rounded-painel bg-revisar p-5" aria-labelledby="revisar">
-              <div className="flex items-center justify-between">
-                <h2 id="revisar" className="text-[17px] font-bold">Para revisar</h2>
-                <span className="grid size-7 place-items-center rounded-full bg-texto text-[13px] font-bold text-fundo">{semCategoria}</span>
-              </div>
-              <p className="mt-1 text-[13px] text-apagado">
-                {semCategoria > 0 ? (
-                  <>
-                    {plural(semCategoria, "gasto ficou", "gastos ficaram")} sem categoria.{" "}
-                    <Link href={`/gastos?mes=${mes}&categoria=sem`} className="font-semibold text-texto underline underline-offset-2">Ver</Link>
-                    . Escolher a categoria com um clique chega na próxima etapa.
-                  </>
-                ) : (
-                  "Tudo categorizado neste mês."
-                )}
-              </p>
-            </section>
+            <ParaRevisar pendentes={pendentes} categorias={opcoesCategoria} />
           </div>
         </aside>
       </div>

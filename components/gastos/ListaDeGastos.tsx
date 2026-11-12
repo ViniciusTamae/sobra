@@ -6,14 +6,15 @@ import type { Transacao } from "@/lib/transacoes";
 import { dataCurta, diaComSemana, reais, valor } from "@/lib/format";
 import { CategoryDot } from "@/components/CategoryDot";
 import { Dialogo } from "./Dialogo";
+import { TrocarCategoria, type OpcaoCategoria } from "./TrocarCategoria";
 
 function sinal(t: Transacao) {
   return t.valorCentavos > 0 ? "+" : "";
 }
 
-function NomeCategoria({ t }: { t: Transacao }) {
+function NomeCategoria({ t, convite = false }: { t: Transacao; convite?: boolean }) {
   if (t.ignorarNoTotal) return <span className="text-apagado">Pagamento da fatura</span>;
-  if (!t.categoriaNome) return <span className="font-semibold">Sem categoria</span>;
+  if (!t.categoriaNome) return <span className="font-semibold text-texto">Sem categoria{convite && " — tocar para escolher"}</span>;
   return <>{t.categoriaNome}</>;
 }
 
@@ -21,15 +22,17 @@ function cor(t: Transacao) {
   return t.ignorarNoTotal ? "var(--rule)" : t.categoriaCor;
 }
 
-/** Lista por dia (celular) e tabela (computador). Tocar num gasto abre os detalhes, com Excluir. */
-export function ListaDeGastos({ transacoes }: { transacoes: Transacao[] }) {
+/** Lista por dia (celular) e tabela (computador). Tocar num gasto abre os detalhes: categoria e Excluir. */
+export function ListaDeGastos({ transacoes, categorias }: { transacoes: Transacao[]; categorias: OpcaoCategoria[] }) {
   const router = useRouter();
   const [aberta, setAberta] = useState<Transacao | null>(null);
   const [confirmar, setConfirmar] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   function abrir(t: Transacao) {
+    setAviso(null);
     setAberta(t);
     setConfirmar(false);
     setErro(null);
@@ -55,6 +58,11 @@ export function ListaDeGastos({ transacoes }: { transacoes: Transacao[] }) {
 
   return (
     <>
+      {aviso && (
+        <p role="status" className="mt-4 rounded-campo bg-campo px-4 py-3 text-[14px] font-semibold">
+          {aviso}
+        </p>
+      )}
       {/* Celular: agrupado por dia */}
       <div className="min-[1000px]:hidden">
         {[...porDia.entries()].map(([dia, lista]) => {
@@ -73,7 +81,7 @@ export function ListaDeGastos({ transacoes }: { transacoes: Transacao[] }) {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[16px] font-semibold uppercase">{t.descricaoOriginal}</span>
                         <span className="block text-[14px] text-apagado">
-                          <NomeCategoria t={t} />
+                          <NomeCategoria t={t} convite />
                         </span>
                       </span>
                       <span className={`valor text-[17px] font-bold ${t.valorCentavos > 0 ? "text-positivo" : ""} ${t.ignorarNoTotal ? "text-apagado" : ""}`}>
@@ -150,6 +158,21 @@ export function ListaDeGastos({ transacoes }: { transacoes: Transacao[] }) {
               <dt className="text-apagado">Origem</dt>
               <dd>{aberta.origem === "manual" ? "Lançado na mão" : "Importado do extrato"}</dd>
             </dl>
+            {!aberta.ignorarNoTotal && (
+              <div className="mt-5 border-t border-linha pt-5">
+                <TrocarCategoria
+                  key={aberta.id}
+                  transacaoId={aberta.id}
+                  descricao={aberta.descricaoOriginal}
+                  categoriaAtual={aberta.categoriaId}
+                  categorias={categorias}
+                  aoTerminar={(m) => {
+                    setAberta(null);
+                    setAviso(m);
+                  }}
+                />
+              </div>
+            )}
             {aberta.ignorarNoTotal && (
               <p className="mt-4 text-[14px] text-apagado">Pagamento da fatura: fica guardado, mas não conta nos totais (os gastos já estão na fatura).</p>
             )}

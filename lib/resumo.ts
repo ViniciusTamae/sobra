@@ -1,13 +1,14 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { lerConfiguracoes } from "@/lib/configuracoes";
-import { mesAnterior, resumoDoMes, type ResumoMes } from "@/lib/metrics";
+import { mesAnterior, resumoDoMes, totaisDoMes, type ResumoMes } from "@/lib/metrics";
 import { listarMeses } from "@/lib/transacoes";
 
 /** Meses de histórico usados nas comparações (reserva, anomalias, recorrentes). */
 const HISTORICO_MESES = 6;
 
-export type ResumoTela = ResumoMes & { provisorio: boolean; mesesReserva: number };
+export type PontoHistorico = { mes: string; sobrouCentavos: number; temDados: boolean };
+export type ResumoTela = ResumoMes & { provisorio: boolean; mesesReserva: number; historico: PontoHistorico[] };
 
 /**
  * O mês é provisório quando a importação de cartão mais recente que cobre o mês veio de uma fatura aberta.
@@ -36,5 +37,11 @@ export async function resumoParaTela(mes: string): Promise<ResumoTela> {
     lerConfiguracoes(),
     mesProvisorio(mes),
   ]);
-  return { ...resumoDoMes(transacoes, mes, cfg), provisorio, mesesReserva: cfg.mesesReserva };
+  // "Quanto sobrou por mês": os 6 meses até o selecionado, do mais antigo ao mais novo.
+  const historico = Array.from({ length: 6 }, (_, i) => mesAnterior(mes, 5 - i)).map((m) => ({
+    mes: m,
+    sobrouCentavos: totaisDoMes(transacoes, m).sobrouCentavos,
+    temDados: transacoes.some((t) => t.mes === m),
+  }));
+  return { ...resumoDoMes(transacoes, mes, cfg), provisorio, mesesReserva: cfg.mesesReserva, historico };
 }

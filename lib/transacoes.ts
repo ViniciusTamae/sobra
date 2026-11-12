@@ -4,6 +4,9 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { cifrar, cifrarCentavos, decifrar, decifrarCentavos, hmac } from "@/lib/crypto";
 import { normalizarDescricao } from "@/lib/parse/normalize";
+import { normalizarPadrao } from "@/lib/padrao";
+import { categorizarPorRegras, salvarRegra } from "@/lib/regras";
+import type postgres from "postgres";
 
 export type Transacao = {
   id: number;
@@ -199,4 +202,51 @@ export async function ultimasImportacoes(limite = 5): Promise<ImportacaoResumo[]
     contaTipo: x.tipo,
     linhasNovas: x.linhas_novas,
   }));
+}
+
+export const trocaDeCategoria = z.object({
+  categoriaId: z.number().int().positive().nullable(),
+  /** "Usar sempre para …": cria a regra e aplica nos gastos sem categoria que casam. */
+  criarRegra: z.object({ padrao: z.string().trim().min(1).max(80) }).optional(),
+});
+
+export class PadraoInvalido extends Error {}
+
+/** Troca a categoria de um gasto (vira "manual" e sai de "para revisar"); opcionalmente cria a regra. */
+export async function trocarCategoria(
+  id: number,
+  t: z.infer<typeof trocaDeCategoria>,
+): Promise<{ encontrada: boolean; aplicadaEm: number }> {
+  const padrao = t.criarRegra ? normalizarPadrao(t.criarRegra.padrao) : null;
+  if (t.criarRegra && !padrao) throw new PadraoInvalido();
+  if (t.criarRegra && t.categoriaId === null) throw new PadraoInvalido();
+
+  return db().begin(async (tx) => {
+    const sql = tx as unknown as postgres.Sql;
+    const r = await sql`
+      update transacoes set categoria_id = ${t.categoriaId}, origem_categoria = 'manual', precisa_revisao = false
+       where id = ${id}`;
+    if (r.count === 0) return { encontrada: false, aplicadaEm: 0 };
+
+    let aplicadaEm = 0;
+    if (padrao && t.categoriaId !== null) {
+      const regraId = await salvarRegra(padrao, t.categoriaId, sql);
+      // Reaplica só nos gastos ainda sem categoria (não mexe no que você já escolheu).
+      const pendentes = await sql<{ id: number; descricao_cifrada: string }[]>`
+        select id, descricao_cifrada from transacoes where categoria_id is null and not ignorar_no_total`;
+      const regra = [{ id: regraId, padrao, categoriaId: t.categoriaId }];
+      for (const p of pendentes) {
+        if (categorizarPorRegras(decifrar(p.descricao_cifrada, CTX.descricao), regra) !== null) {
+          await sql`update transacoes set categoria_id = ${t.categoriaId}, origem_categoria = 'regra', precisa_revisao = false where id = ${p.id}`;
+          aplicadaEm++;
+        }
+      }
+    }
+    return { encontrada: true, aplicadaEm };
+  });
+}
+
+/** Tudo, do mais antigo ao mais novo, para o CSV. */
+export async function todasAsTransacoes(): Promise<Transacao[]> {
+  return listarMeses("0001-01", "9999-12");
 }

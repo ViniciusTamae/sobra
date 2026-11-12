@@ -84,7 +84,7 @@ export function FiltrosGastos({ chips, categoria: categoriaUrl, busca }: { chips
                 setCategoria(c.valor || undefined);
                 ir((p) => (c.valor ? p.set("categoria", c.valor) : p.delete("categoria")));
               }}
-              className={`inline-flex min-h-9 shrink-0 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold whitespace-nowrap ${
+              className={`inline-flex min-h-11 shrink-0 min-[1000px]:min-h-9 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold whitespace-nowrap ${
                 ativo ? "border-texto bg-texto text-fundo" : "border-linha"
               }`}
             >

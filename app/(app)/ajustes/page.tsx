@@ -1,8 +1,21 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { EmptyTab } from "@/components/EmptyTab";
 import { SairButton } from "@/components/SairButton";
+import { Aparencia } from "@/components/ajustes/Aparencia";
+import { Categorias } from "@/components/ajustes/Categorias";
+import { Importacoes } from "@/components/ajustes/Importacoes";
+import { MetaReserva } from "@/components/ajustes/MetaReserva";
+import { Regras } from "@/components/ajustes/Regras";
 import { createClient } from "@/lib/supabase/server";
+import { CORES, listarCategoriasCompletas } from "@/lib/categorias";
+import { lerConfiguracoes } from "@/lib/configuracoes";
+import { listarRegras } from "@/lib/regras";
+import { resumoParaTela } from "@/lib/resumo";
+import { mesesComDados, ultimasImportacoes } from "@/lib/transacoes";
+import { hojeSP } from "@/lib/format";
+
+export const metadata: Metadata = { title: "Ajustes · Sobra" };
 
 async function EmailLogado() {
   await connection(); // sessão é dado do pedido: nunca entra no pré-render
@@ -13,15 +26,53 @@ async function EmailLogado() {
   return <span className="[overflow-wrap:anywhere]">{user?.email}</span>;
 }
 
-export default function Page() {
+function Titulo() {
+  return <h1 className="num-grande text-[40px] min-[760px]:text-[48px]">Ajustes</h1>;
+}
+
+async function Conteudo() {
+  await connection();
+  const meses = await mesesComDados();
+  const mes = meses[0] ?? hojeSP().slice(0, 7);
+  const [categorias, resumo, cfg, regras, importacoes] = await Promise.all([
+    listarCategoriasCompletas(),
+    resumoParaTela(mes),
+    lerConfiguracoes(),
+    listarRegras(),
+    ultimasImportacoes(1000),
+  ]);
+  const gasto = new Map(resumo.porCategoria.map((f) => [f.categoriaId, f.centavos]));
+  const linhas = categorias.map((c) => ({ ...c, gastoMesCentavos: gasto.get(c.id) ?? 0 }));
+
   return (
     <>
-      <EmptyTab titulo="Ajustes" texto="Meta da reserva, categorias, regras e aparência ficam aqui." />
+      <Titulo />
+      {/* Uma instância de cada bloco. Celular: na ordem do HTML. Computador: categorias à esquerda, o resto à direita. */}
+      <div className="mt-8 grid gap-8 min-[760px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[760px]:grid-rows-[auto_auto_auto_1fr] min-[760px]:items-start min-[760px]:gap-x-12">
+        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-1">
+          <MetaReserva
+            metaCentavos={resumo.reserva.metaCentavos}
+            fixoMedioCentavos={resumo.reserva.fixoMedioCentavos}
+            meses={cfg.mesesReserva}
+            guardadoCentavos={cfg.reservaAtualCentavos}
+          />
+        </div>
+        <div className="min-w-0 min-[760px]:col-start-1 min-[760px]:row-span-4 min-[760px]:row-start-1">
+          <Categorias key={categorias.map((c) => `${c.id}:${c.tipo}`).join()} categorias={linhas} mes={mes} cores={CORES} />
+        </div>
+        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-2">
+          <Regras regras={regras} />
+        </div>
+        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-4">
+          <Outros importacoes={importacoes} />
+        </div>
+        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-3">
+          <Aparencia />
+        </div>
+      </div>
 
       <section className="mt-10 border-t border-linha pt-6" aria-labelledby="conta">
-        <h2 id="conta" className="text-[17px] font-bold">
-          Conta
-        </h2>
+        <h2 id="conta" className="text-[17px] font-bold">Conta</h2>
         <div className="mt-3 flex items-center justify-between gap-4">
           <p className="min-w-0 text-apagado">
             Entrou como{" "}
@@ -33,5 +84,25 @@ export default function Page() {
         </div>
       </section>
     </>
+  );
+}
+
+function Outros({ importacoes }: { importacoes: Awaited<ReturnType<typeof ultimasImportacoes>> }) {
+  return (
+    <div>
+      <Importacoes importacoes={importacoes} />
+      <a href="/api/exportar" download className="flex w-full items-center justify-between border-b border-linha py-4">
+        <span className="text-[16px] font-bold">Exportar meus dados (CSV)</span>
+        <span aria-hidden="true" className="text-[20px]">→</span>
+      </a>
+    </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <Suspense fallback={<Titulo />}>
+      <Conteudo />
+    </Suspense>
   );
 }

@@ -75,6 +75,6 @@ function withCookies(target: NextResponse, source: NextResponse) {
 export const config = {
   // Tudo, menos arquivos estáticos do Next e imagens/ícones públicos.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icon.png|apple-icon.png|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

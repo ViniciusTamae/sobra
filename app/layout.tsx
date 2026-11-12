@@ -12,6 +12,9 @@ const archivo = Archivo({
 export const metadata: Metadata = {
   title: "Sobra",
   description: "Quanto sobrou este mês?",
+  applicationName: "Sobra",
+  appleWebApp: { capable: true, title: "Sobra", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

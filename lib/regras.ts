@@ -70,3 +70,39 @@ export async function regrasEmUso(sql: postgres.Sql = db(), gravar = false): Pro
   }
   return carregarRegras(sql);
 }
+
+export type RegraDetalhada = Regra & { categoriaNome: string; categoriaCor: string; criadoEm: string };
+
+/** Todas as regras, das mais novas para as mais antigas, com o padrão decifrado. */
+export async function listarRegras(): Promise<RegraDetalhada[]> {
+  const linhas = await db()<{ id: number; padrao_cifrado: string; categoria_id: number; nome: string; cor: string; criado_em: Date }[]>`
+    select r.id, r.padrao_cifrado, r.categoria_id, c.nome, c.cor, r.criado_em
+      from regras r join categorias c on c.id = r.categoria_id
+     order by r.criado_em desc, r.id desc`;
+  return linhas.map((l) => ({
+    id: l.id,
+    padrao: decifrar(l.padrao_cifrado, CTX_PADRAO),
+    categoriaId: l.categoria_id,
+    categoriaNome: l.nome,
+    categoriaCor: l.cor,
+    criadoEm: l.criado_em.toISOString(),
+  }));
+}
+
+export async function excluirRegra(id: number): Promise<boolean> {
+  return (await db()`delete from regras where id = ${id}`).count === 1;
+}
+
+/**
+ * Cria (ou atualiza) a regra "contém PADRÃO → categoria". Se ainda não houver regras, grava antes as iniciais.
+ * Devolve o id da regra.
+ */
+export async function salvarRegra(padrao: string, categoriaId: number, sql: postgres.Sql = db()): Promise<number> {
+  await regrasEmUso(sql, true);
+  const [r] = await sql<{ id: number }[]>`
+    insert into regras (padrao_cifrado, padrao_hash, categoria_id)
+    values (${cifrar(padrao, CTX_PADRAO)}, ${hmac(padrao, CTX_PADRAO_HASH)}, ${categoriaId})
+    on conflict (padrao_hash) do update set categoria_id = excluded.categoria_id, criado_em = now()
+    returning id`;
+  return r.id;
+}

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { MonthPicker } from "@/components/MonthPicker";
 import { SegmentedBar } from "@/components/SegmentedBar";
 import { ReservaBloco } from "@/components/mes/ReservaBloco";
+import { SobraPorMes } from "@/components/mes/SobraPorMes";
 import { dataCurta, hojeSP, nomeMes, reaisInteiros, valor } from "@/lib/format";
 import { mesesComDados } from "@/lib/transacoes";
 import { resumoParaTela } from "@/lib/resumo";
@@ -106,12 +107,20 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
           </ul>
         </section>
 
-        {/* Coluna direita (2/5): reserva, dica (Parte 4) e maiores gastos */}
+        {/* Coluna direita (2/5): reserva e dica (Parte 4) */}
         <div className="min-w-0 flex-[2_1_300px] border-t border-linha pt-8 min-[760px]:border-0 min-[760px]:pt-0">
           <ReservaBloco reserva={r.reserva} mesesReserva={r.mesesReserva} />
+        </div>
+      </div>
 
+      {/* Embaixo: histórico (esquerda) e maiores gastos (direita) */}
+      <div className="mt-10 flex flex-wrap gap-x-12 gap-y-10 border-t border-linha pt-8">
+        <div className="min-w-0 flex-[3_1_420px]">
+          <SobraPorMes pontos={r.historico} mesAtual={mes} />
+        </div>
+        <div className="hidden min-w-0 flex-[2_1_300px] min-[760px]:block">
           {r.maioresGastos.length > 0 && (
-            <section aria-labelledby="maiores" className="mt-10 hidden border-t border-linha pt-8 min-[760px]:block">
+            <section aria-labelledby="maiores">
               <h2 id="maiores" className="text-[17px] font-bold">Maiores gastos</h2>
               <ul className="mt-3">
                 {r.maioresGastos.map((g, i) => (

@@ -799,6 +799,8 @@ Dentro de uma Parte, dá para pedir uma etapa por vez (ex.: “faça só a etapa
 
 **Pronto quando:** mudar fixo/variável recalcula a meta na hora; com 3+ meses os gráficos batem com `/api/resumo`; o Sobra abre como app no celular; o CSV exportado abre no Excel. **Pare aqui.**
 
+**Como a Parte 5 foi feita (12/11/2026):** a IA (Parte 4) ficou para depois, então a **troca manual de categoria com "usar sempre"** (`PATCH /api/transacoes/:id`, `GET/DELETE /api/regras`) entrou aqui; quando a IA vier, ela só preenche o palpite no mesmo bloco "Para revisar". O gráfico "Quanto sobrou por mês" é feito em HTML/CSS (sem Recharts). A aparência fica no `localStorage` do aparelho (`sobra-tema`). Orçamentos são gravados cifrados. O CSV usa `;`, vírgula decimal e BOM (abre no Excel em português) e protege contra fórmula (CSV injection). A acessibilidade é verificada com axe nos testes ponta a ponta.
+
 ### Parte 6 — Atualização automática (opcional)
 
 **Objetivo:** os gastos entram sozinhos todo dia.
