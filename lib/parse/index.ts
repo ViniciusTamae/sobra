@@ -3,7 +3,7 @@ import { lerOfx, pareceOfx } from "./ofx";
 import { ErroFormato, type ResultadoLeitura } from "./tipos";
 
 export * from "./tipos";
-export { paraCentavos, paraData, normalizarDescricao } from "./normalize";
+export { paraCentavos, paraData, normalizarDescricao, ehMovimentoInvestimento } from "./normalize";
 export { chavesDeduplicacao } from "./hash";
 
 const ROTULO = { cartao: "Fatura do cartão Nubank", conta: "Extrato da conta Nubank" } as const;

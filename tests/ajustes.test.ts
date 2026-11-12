@@ -7,6 +7,9 @@ describe("sugerirPadrao", () => {
     ["PAG*JOSEMARIA", "JOSEMARIA"],
     ["Compra no débito - PAG*JOSEMARIA", "JOSEMARIA"],
     ["Transferência enviada pelo Pix - M SILVA", "M SILVA"],
+    ["Transferência enviada pelo Pix - Fulana de Tal Exemplo - •••.123.456-•• - BANCO EXEMPLO (0000) Agência: 1 Conta: 1234-5", "FULANA DE TAL EXEMPLO"],
+    ["Transferência recebida pelo Pix - EMPRESA EXEMPLO LTDA - 00.000.000/0001-00 - BANCO", "EMPRESA EXEMPLO LTDA"],
+    ["Transferência Recebida - Beltrano Exemplo - •••.000.000-•• - NU PAGAMENTOS", "BELTRANO EXEMPLO"],
     ["Ec *Loja Exemplo - Parcela 4/4", "LOJA EXEMPLO"],
     ["iFood - NuPay", "IFOOD - NUPAY"],
     ["Pix", "PIX"], // não sobra nada além do prefixo: mantém
@@ -67,5 +70,22 @@ describe("gerarCsv", () => {
 
   it("sem transações: só o cabeçalho", () => {
     expect(gerarCsv([]).split("\r\n").filter(Boolean)).toHaveLength(1);
+  });
+});
+
+describe("paleta de cores", () => {
+  it("não tem cores repetidas e é a mesma da migration 0004", async () => {
+    const { CORES } = await import("@/lib/cores");
+    expect(new Set(CORES.map((c) => c.toUpperCase())).size).toBe(CORES.length);
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync(new URL("../supabase/migrations/0004_cores_unicas.sql", import.meta.url), "utf8");
+    expect(sql.match(/#[0-9A-F]{6}/g)).toEqual(CORES);
+  });
+
+  it("primeiraCorLivre pula as usadas (sem diferenciar maiúsculas) e devolve null quando acabam", async () => {
+    const { CORES, primeiraCorLivre } = await import("@/lib/cores");
+    expect(primeiraCorLivre([])).toBe(CORES[0]);
+    expect(primeiraCorLivre([CORES[0].toLowerCase(), CORES[1]])).toBe(CORES[2]);
+    expect(primeiraCorLivre([...CORES])).toBeNull();
   });
 });

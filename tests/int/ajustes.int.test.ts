@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { urlAdminTeste, urlAppTeste } from "../helpers/supabase-local";
 import { lerExtrato } from "@/lib/parse";
 import { importar, type EntradaImportacao } from "@/lib/importar";
-import { alterarCategoria, criarCategoria, listarCategoriasCompletas, NomeRepetido } from "@/lib/categorias";
+import { alterarCategoria, CorRepetida, criarCategoria, listarCategoriasCompletas, NomeRepetido } from "@/lib/categorias";
 import { excluirRegra, listarRegras } from "@/lib/regras";
 import { listarTransacoes, PadraoInvalido, todasAsTransacoes, trocarCategoria } from "@/lib/transacoes";
 import { resumoParaTela } from "@/lib/resumo";
@@ -68,10 +68,29 @@ describe("categorias", () => {
   });
 
   it("nova categoria entra antes de Outros; nome repetido é recusado", async () => {
-    const { id } = await criarCategoria({ nome: "Teste Pets", cor: "#2F8A86", tipo: "variavel" });
+    const { id } = await criarCategoria({ nome: "Teste Pets", tipo: "variavel" });
     const lista = await listarCategoriasCompletas();
     expect(lista.findIndex((c) => c.id === id)).toBeLessThan(lista.findIndex((c) => c.nome === "Outros"));
-    await expect(criarCategoria({ nome: "Teste Pets", cor: "#2F8A86", tipo: "variavel" })).rejects.toBeInstanceOf(NomeRepetido);
+    await expect(criarCategoria({ nome: "Teste Pets", tipo: "variavel" })).rejects.toBeInstanceOf(NomeRepetido);
+  });
+});
+
+describe("cores únicas", () => {
+  it("as categorias do seed já têm cores todas diferentes", async () => {
+    const cores = (await listarCategoriasCompletas()).map((c) => c.cor.toUpperCase());
+    expect(new Set(cores).size).toBe(cores.length);
+  });
+
+  it("sem cor, a categoria nova ganha a primeira cor livre; cor de outra é recusada", async () => {
+    const { CORES } = await import("@/lib/cores");
+    const a = await criarCategoria({ nome: "Teste A", tipo: "variavel" });
+    expect(a.cor).toBe(CORES[15]); // as 15 primeiras são do seed
+    const b = await criarCategoria({ nome: "Teste B", tipo: "variavel" });
+    expect(b.cor).toBe(CORES[16]);
+    await expect(criarCategoria({ nome: "Teste C", cor: CORES[0], tipo: "variavel" })).rejects.toBeInstanceOf(CorRepetida);
+    await expect(criarCategoria({ nome: "Teste D", cor: CORES[0].toLowerCase(), tipo: "variavel" })).rejects.toBeInstanceOf(CorRepetida);
+    await expect(alterarCategoria(b.id, { cor: a.cor })).rejects.toBeInstanceOf(CorRepetida);
+    expect(await alterarCategoria(b.id, { cor: b.cor })).toBe(true); // manter a própria cor pode
   });
 });
 

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { sugerirPadrao } from "@/lib/padrao";
-import { CORES } from "@/lib/cores";
+import { CORES, primeiraCorLivre } from "@/lib/cores";
 
 export type OpcaoCategoria = { id: number; nome: string; cor: string };
 
@@ -15,7 +15,10 @@ export type OpcaoCategoria = { id: number; nome: string; cor: string };
 
 function NovaCategoria({ existentes, aoCriar, aoCancelar }: { existentes: OpcaoCategoria[]; aoCriar: (c: OpcaoCategoria) => void; aoCancelar: () => void }) {
   const [nome, setNome] = useState("");
-  const [cor, setCor] = useState(CORES[7]);
+  // Só cores que nenhuma categoria usa: cada categoria tem a sua.
+  const usadas = new Set(existentes.map((c) => c.cor.toUpperCase()));
+  const livres = CORES.filter((c) => !usadas.has(c.toUpperCase()));
+  const [cor, setCor] = useState(() => primeiraCorLivre(existentes.map((c) => c.cor)) ?? "");
   const [tipo, setTipo] = useState<"variavel" | "fixo">("variavel");
   const [criando, setCriando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -23,13 +26,17 @@ function NovaCategoria({ existentes, aoCriar, aoCancelar }: { existentes: OpcaoC
   async function criar() {
     const n = nome.trim();
     if (n.length < 2) return setErro("Nome com pelo menos 2 letras.");
+    if (!cor) return setErro("Todas as cores já estão em uso. Apague ou recolora uma categoria em Ajustes.");
     const igual = existentes.find((c) => c.nome.toLowerCase() === n.toLowerCase());
     if (igual) return aoCriar(igual); // já existe: só escolhe
     setCriando(true);
     setErro(null);
     const res = await fetch("/api/categorias", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: n, cor, tipo }) });
     setCriando(false);
-    if (res.status === 409) return setErro("Já existe uma categoria com esse nome.");
+    if (res.status === 409) {
+      const j = (await res.json().catch(() => ({}))) as { erro?: string };
+      return setErro(j.erro ? `${j.erro[0].toUpperCase()}${j.erro.slice(1)}.` : "Já existe uma categoria assim.");
+    }
     if (!res.ok) return setErro("Não deu para criar. Tente de novo.");
     const { id } = (await res.json()) as { id: number };
     aoCriar({ id, nome: n, cor });
@@ -49,7 +56,7 @@ function NovaCategoria({ existentes, aoCriar, aoCancelar }: { existentes: OpcaoC
         className="min-h-11 w-full rounded-campo border border-linha bg-campo px-4 text-[15px] focus:border-texto focus:outline-none"
       />
       <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Cor">
-        {CORES.map((c) => (
+        {livres.map((c) => (
           <button
             key={c}
             type="button"

@@ -1,5 +1,5 @@
 import Papa from "papaparse";
-import { paraCentavos, paraData } from "./normalize";
+import { ehMovimentoInvestimento, paraCentavos, paraData } from "./normalize";
 import { ErroFormato, type ErroLinha, type TipoConta, type TransacaoLida } from "./tipos";
 
 /**
@@ -12,6 +12,7 @@ import { ErroFormato, type ErroLinha, type TipoConta, type TransacaoLida } from 
  *
  * Extrato da conta (`Data,Valor,Identificador,Descrição`):
  *   05/10/2026,-3120.45,a1b2…,Pagamento de fatura → saída já vem negativa
+ *   10/10/2026,-500.00,a1b2…,Aplicação RDB         → investimento: fora dos totais
  */
 
 const PAGAMENTO_FATURA_CARTAO = /^PAGAMENTO RECEBIDO$/i;
@@ -76,7 +77,7 @@ export function lerNubankCsv(texto: string): { tipo: TipoConta; transacoes: Tran
           descricaoOriginal: descricao,
           valorCentavos: paraCentavos(pega(l, "valor")),
           ...(id ? { idExterno: id } : {}),
-          ignorarNoTotal: PAGAMENTO_FATURA_CONTA.test(descricao),
+          ignorarNoTotal: PAGAMENTO_FATURA_CONTA.test(descricao) || ehMovimentoInvestimento(descricao),
         });
       }
     } catch (e) {

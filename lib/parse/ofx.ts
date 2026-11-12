@@ -1,9 +1,9 @@
-import { paraCentavos, paraData } from "./normalize";
+import { ehMovimentoInvestimento, paraCentavos, paraData } from "./normalize";
 import { ErroFormato, type ErroLinha, type TipoConta, type TransacaoLida } from "./tipos";
 
 /**
  * OFX (1.x em SGML, sem tags de fechamento, ou 2.x em XML). Lê cada <STMTTRN>:
- *   <DTPOSTED>20261105000000[-3:BRT]  <TRNAMT>-44.53  <FITID>…  <MEMO>iFood - NuPay
+ *   <DTPOSTED>20261105000000[-3:BRT]  <TRNAMT>-78.90  <FITID>…  <MEMO>iFood - NuPay
  * Cartão (<CCSTMTRS>) ou conta (<STMTRS>); o sinal do OFX já é o do extrato (saída negativa).
  */
 
@@ -45,7 +45,7 @@ export function lerOfx(texto: string): { tipo: TipoConta; transacoes: TransacaoL
         descricaoOriginal: descricao,
         valorCentavos: paraCentavos(campo(b, "TRNAMT") ?? ""),
         ...(id ? { idExterno: id } : {}),
-        ignorarNoTotal: PAGAMENTO_FATURA.test(descricao),
+        ignorarNoTotal: PAGAMENTO_FATURA.test(descricao) || ehMovimentoInvestimento(descricao),
       });
     } catch (e) {
       erros.push({ linha: i + 1, motivo: e instanceof Error ? e.message : String(e) });

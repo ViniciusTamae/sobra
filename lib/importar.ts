@@ -4,7 +4,7 @@ import type postgres from "postgres";
 import { db } from "@/lib/db";
 import { cifrar, cifrarCentavos, hmac } from "@/lib/crypto";
 import { chavesDeduplicacao } from "@/lib/parse/hash";
-import { normalizarDescricao } from "@/lib/parse/normalize";
+import { ehMovimentoInvestimento, normalizarDescricao } from "@/lib/parse/normalize";
 import { categorizarPorRegras, regrasEmUso } from "@/lib/regras";
 
 /** O que o navegador manda depois de ler o arquivo. O servidor recalcula tudo; não confia em nada além dos dados. */
@@ -64,8 +64,15 @@ async function contaDoTipo(sql: postgres.Sql, tipo: "cartao" | "conta"): Promise
   return c.id;
 }
 
+/** Categoria dos movimentos de investimento (aplicação/resgate): "Investimentos/Reserva", se existir. */
+async function categoriaInvestimentos(sql: postgres.Sql): Promise<number | null> {
+  const [c] = await sql<{ id: number }[]>`select id from categorias where nome = 'Investimentos/Reserva' limit 1`;
+  return c?.id ?? null;
+}
+
 async function calcular(sql: postgres.Sql, e: EntradaImportacao, gravarRegras: boolean) {
   const contaId = await contaDoTipo(sql, e.tipo);
+  const investimentos = await categoriaInvestimentos(sql);
   const hashes = chavesDeduplicacao(e.transacoes, contaId).map((k) => hmac(k, CTX.hash));
   const existentes = new Set(
     (await sql<{ hash: string }[]>`select hash from transacoes where hash = any(${hashes})`).map((r) => r.hash),
@@ -74,7 +81,8 @@ async function calcular(sql: postgres.Sql, e: EntradaImportacao, gravarRegras: b
 
   const linhas: (LinhaPrevia & { hash: string; descricao: string })[] = e.transacoes.map((t, indice) => {
     const descricao = normalizarDescricao(t.descricaoOriginal);
-    const categoriaId = t.ignorarNoTotal ? null : categorizarPorRegras(descricao, regras);
+    const investimento = t.ignorarNoTotal && ehMovimentoInvestimento(t.descricaoOriginal);
+    const categoriaId = investimento ? investimentos : t.ignorarNoTotal ? null : categorizarPorRegras(descricao, regras);
     const situacao: Situacao = existentes.has(hashes[indice])
       ? "existe"
       : categoriaId === null && !t.ignorarNoTotal
@@ -91,6 +99,7 @@ async function calcular(sql: postgres.Sql, e: EntradaImportacao, gravarRegras: b
 
   return {
     contaId,
+    investimentos,
     linhas,
     resumo: { novos, existem: linhas.length - novos - revisar, revisar, aImportar: novos + revisar, totalNovosCentavos },
   };
@@ -108,10 +117,10 @@ export async function previaImportacao(e: EntradaImportacao): Promise<Previa> {
 /** POST /api/importar: salva só as novas, cifradas, numa transação só. */
 export async function importar(
   e: EntradaImportacao,
-): Promise<{ importacaoId: number; inseridas: number; existiam: number; mesCorrigido: number }> {
+): Promise<{ importacaoId: number; inseridas: number; existiam: number; mesCorrigido: number; foraDoTotal: number }> {
   return db().begin(async (tx) => {
     const sql = tx as unknown as postgres.Sql;
-    const { contaId, linhas } = await calcular(sql, e, true);
+    const { contaId, investimentos, linhas } = await calcular(sql, e, true);
     const datas = e.transacoes.map((t) => t.data).sort();
 
     const [imp] = await sql<{ id: number }[]>`
@@ -123,6 +132,7 @@ export async function importar(
 
     let inseridas = 0;
     let mesCorrigido = 0;
+    let foraDoTotal = 0;
     for (const l of linhas) {
       const t = e.transacoes[l.indice];
       const mes = mesDeReferencia(e, t.data);
@@ -131,6 +141,16 @@ export async function importar(
         if (e.tipo === "cartao" && e.vencimento) {
           const r = await sql`update transacoes set mes_referencia = ${mes} where hash = ${l.hash} and mes_referencia <> ${mes}`;
           mesCorrigido += r.count;
+        }
+        // Linha que hoje fica fora dos totais (pagamento de fatura, investimento) mas entrou antes como gasto/renda:
+        // corrige sem mexer na categoria que você já escolheu.
+        if (t.ignorarNoTotal) {
+          const cat = ehMovimentoInvestimento(t.descricaoOriginal) ? investimentos : null;
+          const r = await sql`
+            update transacoes
+               set ignorar_no_total = true, precisa_revisao = false, categoria_id = coalesce(categoria_id, ${cat})
+             where hash = ${l.hash} and not ignorar_no_total`;
+          foraDoTotal += r.count;
         }
         continue;
       }
@@ -147,6 +167,6 @@ export async function importar(
     }
 
     await sql`update importacoes set linhas_novas = ${inseridas} where id = ${imp.id}`;
-    return { importacaoId: imp.id, inseridas, existiam: e.transacoes.length - inseridas, mesCorrigido };
+    return { importacaoId: imp.id, inseridas, existiam: e.transacoes.length - inseridas, mesCorrigido, foraDoTotal };
   });
 }

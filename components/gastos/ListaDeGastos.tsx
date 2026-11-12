@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Transacao } from "@/lib/transacoes";
+import { ehMovimentoInvestimento } from "@/lib/parse/normalize";
 import { dataCurta, diaComSemana, reais, valor } from "@/lib/format";
 import { CategoryDot } from "@/components/CategoryDot";
 import { Dialogo } from "./Dialogo";
@@ -13,7 +14,10 @@ function sinal(t: Transacao) {
 }
 
 function NomeCategoria({ t, convite = false }: { t: Transacao; convite?: boolean }) {
-  if (t.ignorarNoTotal) return <span className="text-apagado">Pagamento da fatura</span>;
+  if (t.ignorarNoTotal) {
+    if (ehMovimentoInvestimento(t.descricaoOriginal)) return <span className="text-apagado">{t.categoriaNome ?? "Investimento"} · fora do total</span>;
+    return <span className="text-apagado">Pagamento da fatura</span>;
+  }
   if (!t.categoriaNome) return <span className="font-semibold text-texto">Sem categoria{convite && " — tocar para escolher"}</span>;
   return <>{t.categoriaNome}</>;
 }
@@ -174,7 +178,11 @@ export function ListaDeGastos({ transacoes, categorias }: { transacoes: Transaca
               </div>
             )}
             {aberta.ignorarNoTotal && (
-              <p className="mt-4 text-[14px] text-apagado">Pagamento da fatura: fica guardado, mas não conta nos totais (os gastos já estão na fatura).</p>
+              <p className="mt-4 text-[14px] text-apagado">
+                {ehMovimentoInvestimento(aberta.descricaoOriginal)
+                  ? "Movimento de investimento: o dinheiro só foi entre a sua conta e o investimento. Fica guardado, mas não é gasto nem renda."
+                  : "Pagamento da fatura: fica guardado, mas não conta nos totais (os gastos já estão na fatura)."}
+              </p>
             )}
 
             {erro && <p role="alert" className="mt-4 text-[14px] font-semibold text-estouro">{erro}</p>}

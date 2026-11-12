@@ -59,6 +59,19 @@ export function paraData(bruta: string): string {
 }
 
 /**
+ * Movimentos entre a sua conta e os seus investimentos (Nubank: "Aplicação RDB", "Resgate RDB", caixinhas).
+ * Não são gasto nem renda: o dinheiro só muda de lugar. Ficam guardados, mas fora dos totais.
+ */
+export function ehMovimentoInvestimento(descricao: string): boolean {
+  const d = normalizarDescricao(descricao);
+  return (
+    /^(APLICACAO|RESGATE)( |$)/.test(d) ||
+    /\b(RDB|CDB|LCI|LCA|CAIXINHA)\b/.test(d) && /\b(APLICACAO|RESGATE|GUARDADO|RESGATADO|DEPOSITO)\b/.test(d) ||
+    /^DINHEIRO (GUARDADO|RESGATADO)\b/.test(d)
+  );
+}
+
+/**
  * Descrição normalizada: maiúsculas, sem acento, sem "*", sem códigos longos e sem a parcela.
  * É com ela que as regras comparam ("IFOOD - NUPAY" contém "IFOOD").
  */

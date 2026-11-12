@@ -21,19 +21,28 @@ const PREFIXOS = [
   "PIX ",
 ];
 
-/** Sugere o trecho para "Usar sempre para …": a descrição normalizada sem prefixos genéricos. */
+/** Prefixos de transferência: depois do nome vêm CPF/CNPJ, banco, agência e conta, que não servem para a regra. */
+const PREFIXOS_TRANSFERENCIA = PREFIXOS.filter((p) => p.startsWith("TRANSFERENCIA") || p.startsWith("PIX"));
+
+/**
+ * Sugere o trecho para "Usar sempre para …": a descrição normalizada sem prefixos genéricos.
+ * Em transferências (Pix), fica só o nome de quem recebeu ou enviou.
+ */
 export function sugerirPadrao(descricao: string): string {
   let s = normalizarDescricao(descricao);
+  let transferencia = false;
   let mudou = true;
   while (mudou) {
     mudou = false;
     for (const p of PREFIXOS) {
       if (s.startsWith(p) && s.length > p.length) {
+        if (PREFIXOS_TRANSFERENCIA.includes(p)) transferencia = true;
         s = s.slice(p.length).replace(/^[\s-]+/, "");
         mudou = true;
       }
     }
   }
+  if (transferencia) s = s.split(" - ")[0];
   return s.slice(0, 60).trim();
 }
 

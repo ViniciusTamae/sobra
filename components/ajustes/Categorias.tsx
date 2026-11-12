@@ -85,6 +85,7 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
       if (orcamentoCentavos < 0) return setErro("Orçamento não pode ser negativo.");
     }
     if (nome.length < 2) return setErro("Nome com pelo menos 2 letras.");
+    if (!cor) return setErro("Escolha uma cor. Se não houver nenhuma livre, recolora ou apague outra categoria.");
 
     setSalvando(true);
     const res =
@@ -102,7 +103,10 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
             },
           );
     setSalvando(false);
-    if (res.status === 409) return setErro("Já existe uma categoria com esse nome.");
+    if (res.status === 409) {
+      const j = (await res.json().catch(() => ({}))) as { erro?: string };
+      return setErro(j.erro ? `${j.erro[0].toUpperCase()}${j.erro.slice(1)}.` : "Já existe uma categoria assim.");
+    }
     if (!res.ok) return setErro("Não deu para salvar. Confira os campos.");
     setEdicao(null);
     router.refresh();
@@ -110,6 +114,10 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
 
   const lista = categorias.map((c) => ({ ...c, tipo: tiposLocais[c.id] ?? c.tipo }));
   const atual = edicao?.modo === "editar" ? edicao.c : null;
+  // Cada categoria tem uma cor só dela: o seletor mostra a cor atual (ao editar) e as livres.
+  const usadasPorOutras = new Set(categorias.filter((c) => c.id !== atual?.id).map((c) => c.cor.toUpperCase()));
+  const livres = cores.filter((c) => !usadasPorOutras.has(c.toUpperCase()));
+  const coresDisponiveis = atual && !livres.some((c) => c.toUpperCase() === atual.cor.toUpperCase()) ? [atual.cor, ...livres] : livres;
 
   return (
     <section aria-labelledby="categorias">
@@ -170,9 +178,9 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
             <fieldset>
               <legend className="mb-1.5 text-[14px] font-bold">Cor</legend>
               <div className="flex flex-wrap gap-2">
-                {cores.map((cor, i) => (
+                {coresDisponiveis.map((cor, i) => (
                   <label key={cor} className="relative">
-                    <input type="radio" name="cor" value={cor} defaultChecked={atual ? atual.cor.toUpperCase() === cor.toUpperCase() : i === 7} className="peer sr-only" />
+                    <input type="radio" name="cor" value={cor} defaultChecked={atual ? atual.cor.toUpperCase() === cor.toUpperCase() : i === 0} className="peer sr-only" />
                     <span className="block size-9 cursor-pointer rounded-[6px] ring-texto ring-offset-2 ring-offset-fundo peer-checked:ring-2 peer-focus-visible:ring-2" style={{ background: cor }} aria-label={cor} />
                   </label>
                 ))}

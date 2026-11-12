@@ -65,6 +65,9 @@ test("ajustes: nova categoria, regras (ver todas e apagar) e aparência", async 
 
   await page.getByRole("button", { name: "+ Nova categoria" }).filter({ visible: true }).click();
   const nova = page.getByRole("dialog", { name: "Nova categoria" });
+  // Só cores livres: a do Moradia (#C8452A) não aparece; a primeira livre já vem marcada
+  await expect(nova.locator('input[name="cor"][value="#C8452A"]')).toHaveCount(0);
+  await expect(nova.locator('input[name="cor"]').first()).toBeChecked();
   await nova.getByLabel("Nome").fill("Teste Pets");
   await nova.getByRole("button", { name: "Salvar" }).click();
   await expect(nova).toBeHidden();

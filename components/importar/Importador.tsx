@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { decodificarArquivo, ErroFormato, faturaEstaAberta, lerExtrato, type ResultadoLeitura } from "@/lib/parse";
+import { decodificarArquivo, ehMovimentoInvestimento, ErroFormato, faturaEstaAberta, lerExtrato, type ResultadoLeitura } from "@/lib/parse";
 import { dataCurta, hojeSP, nomeMes, plural, reais, valor } from "@/lib/format";
 import { CategoryDot } from "@/components/CategoryDot";
 import type { Previa, Situacao } from "@/lib/importar";
@@ -86,7 +86,7 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<"lendo" | "importando" | null>(null);
-  const [concluido, setConcluido] = useState<{ inseridas: number; mesCorrigido: number; mes: string } | null>(null);
+  const [concluido, setConcluido] = useState<{ inseridas: number; mesCorrigido: number; foraDoTotal: number; mes: string } | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [verTodos, setVerTodos] = useState(false);
   const [arrastando, setArrastando] = useState(false);
@@ -137,10 +137,10 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
     setOcupado("importando");
     setErro(null);
     try {
-      const r = await postar<{ inseridas: number; mesCorrigido: number }>("/api/importar", payload(leitura));
+      const r = await postar<{ inseridas: number; mesCorrigido: number; foraDoTotal: number }>("/api/importar", payload(leitura));
       // Fatura do cartão conta no mês do vencimento; extrato, no mês da transação mais recente.
       const mes = leitura.r.vencimento?.slice(0, 7) ?? leitura.r.transacoes.reduce((m, t) => (t.data > m ? t.data : m), "").slice(0, 7);
-      setConcluido({ inseridas: r.inseridas, mesCorrigido: r.mesCorrigido, mes });
+      setConcluido({ inseridas: r.inseridas, mesCorrigido: r.mesCorrigido, foraDoTotal: r.foraDoTotal, mes });
       setLeitura(null);
       setPrevia(null);
       router.refresh();
@@ -158,7 +158,8 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
   const mesRecente = leitura?.r.transacoes.reduce((m, t) => (t.data > m ? t.data : m), "").slice(0, 7);
 
   function NomeCategoria({ l }: { l: (typeof linhas)[number] }) {
-    if (l.ignorarNoTotal) return <span className="text-apagado">Pagamento da fatura</span>;
+    if (l.ignorarNoTotal)
+      return <span className="text-apagado">{ehMovimentoInvestimento(l.t.descricaoOriginal) ? "Investimento · fora do total" : "Pagamento da fatura"}</span>;
     const c = l.categoriaId ? catPorId.get(l.categoriaId) : undefined;
     if (!c) return <span className="font-semibold">Sem categoria</span>;
     return <span>{c.nome}</span>;
@@ -249,6 +250,11 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
               <p className="text-[20px] font-bold">
                 {concluido.inseridas === 0 ? "Nada novo: tudo já estava no Sobra." : `${plural(concluido.inseridas, "transação importada", "transações importadas")}.`}
               </p>
+              {concluido.foraDoTotal > 0 && (
+                <p className="mt-1 text-[14px] text-apagado">
+                  {plural(concluido.foraDoTotal, "linha que já existia passou", "linhas que já existiam passaram")} a ficar fora do total (investimento ou pagamento de fatura).
+                </p>
+              )}
               {concluido.mesCorrigido > 0 && (
                 <p className="mt-1 text-[14px] text-apagado">
                   {plural(concluido.mesCorrigido, "gasto que já existia passou", "gastos que já existiam passaram")} a contar em {nomeMes(concluido.mes, true)}, o mês do vencimento da fatura.

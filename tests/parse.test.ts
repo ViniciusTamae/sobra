@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   chavesDeduplicacao,
+  ehMovimentoInvestimento,
   decodificarArquivo,
   ErroFormato,
   faturaEstaAberta,
@@ -222,5 +223,31 @@ describe("fatura aberta", () => {
   it("vencimentoPeloNome", () => {
     expect(vencimentoPeloNome("Nubank_2026-12-06.csv")).toBe("2026-12-06");
     expect(vencimentoPeloNome("extrato.csv")).toBeUndefined();
+  });
+});
+
+describe("movimentos de investimento (fora dos totais)", () => {
+  it.each([
+    ["Aplicação RDB", true],
+    ["Resgate RDB", true],
+    ["APLICACAO CDB", true],
+    ["Dinheiro guardado na caixinha", true],
+    ["Resgate da caixinha Viagem", true],
+    ["Compra no débito - RDB ESPORTES", false],
+    ["Transferência enviada pelo Pix - Fulano", false],
+    ["Aplicativo Uber", false],
+  ])("%s → %s", (descricao, esperado) => {
+    expect(ehMovimentoInvestimento(descricao)).toBe(esperado);
+  });
+
+  it("no extrato da conta, aplicação e resgate ficam fora dos totais", () => {
+    const csv = [
+      "Data,Valor,Identificador,Descrição",
+      "05/10/2026,500.00,id-1,Resgate RDB",
+      "10/10/2026,-450.00,id-2,Aplicação RDB",
+      "10/10/2026,-30.00,id-3,Compra no débito - PADARIA EXEMPLO",
+    ].join("\n");
+    const r = lerExtrato("conta.csv", csv);
+    expect(r.transacoes.map((t) => t.ignorarNoTotal)).toEqual([true, true, false]);
   });
 });

@@ -290,11 +290,11 @@ describe("mês de referência (cartão conta no mês do vencimento da fatura)", 
   const fatura = [
     t("2026-10-30", "Loja - Parcela 4/10", -100, "cartao", "compras", false, "2026-12"),
     t("2026-11-05", "Pagamento recebido", 3000, "cartao", null, true, "2026-12"),
-    t("2026-11-09", "iFood", -44.53, "cartao", "delivery", false, "2026-12"),
+    t("2026-11-09", "iFood", -42.1, "cartao", "delivery", false, "2026-12"),
   ];
 
   it("os gastos entram no mês de referência, não no mês da compra", () => {
-    expect(totaisDoMes(fatura, "2026-12").saiuCentavos).toBe(14453);
+    expect(totaisDoMes(fatura, "2026-12").saiuCentavos).toBe(14210);
     expect(totaisDoMes(fatura, "2026-10").saiuCentavos).toBe(0);
     expect(totaisDoMes(fatura, "2026-11").saiuCentavos).toBe(0);
   });

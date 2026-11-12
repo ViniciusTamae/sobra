@@ -188,3 +188,46 @@ describe("mês de referência", () => {
     expect(await mesesComDados()).toEqual(["2026-09"]);
   });
 });
+
+describe("investimentos (aplicação e resgate)", () => {
+  const extrato = (linhas: [string, number, string][]): EntradaImportacao => ({
+    arquivo: "conta.csv",
+    tipo: "conta",
+    formato: "csv",
+    faturaAberta: false,
+    transacoes: linhas.map(([data, reais, desc], i) => ({
+      data,
+      descricaoOriginal: desc,
+      valorCentavos: Math.round(reais * 100),
+      idExterno: `inv-${i}`,
+      ignorarNoTotal: desc.includes("RDB"),
+    })),
+  });
+
+  it("entram fora do total, na categoria Investimentos/Reserva", async () => {
+    await importar(extrato([["2026-10-05", 500, "Resgate RDB"], ["2026-10-10", -450, "Aplicação RDB"], ["2026-10-10", -30, "Compra no débito - PADARIA"]]));
+    const lista = await listarTransacoes({ mes: "2026-10" });
+    for (const d of ["Resgate RDB", "Aplicação RDB"]) {
+      expect(lista.find((t) => t.descricaoOriginal === d)).toMatchObject({ ignorarNoTotal: true, categoriaNome: "Investimentos/Reserva", precisaRevisao: false });
+    }
+    const r = resumirFiltro(lista);
+    expect(r.totalGastosCentavos).toBe(3000);
+  });
+
+  it("reimportar marca como fora do total o que antes entrou como gasto/renda, sem tirar a categoria escolhida", async () => {
+    // Simula a importação antiga (antes da correção): RDB contava no total
+    const antigo = extrato([["2026-10-05", 500, "Resgate RDB"], ["2026-10-10", -450, "Aplicação RDB"]]);
+    antigo.transacoes.forEach((t) => (t.ignorarNoTotal = false));
+    await importar(antigo);
+    const [aplicacao] = await listarTransacoes({ mes: "2026-10", busca: "aplicacao rdb" });
+    await admin`update transacoes set categoria_id = (select id from categorias where nome = 'Outros') where id = ${aplicacao.id}`;
+
+    const r = await importar(extrato([["2026-10-05", 500, "Resgate RDB"], ["2026-10-10", -450, "Aplicação RDB"]]));
+    expect(r).toMatchObject({ inseridas: 0, foraDoTotal: 2 });
+    const lista = await listarTransacoes({ mes: "2026-10" });
+    expect(lista.every((t) => t.ignorarNoTotal)).toBe(true);
+    expect(lista.find((t) => t.descricaoOriginal === "Aplicação RDB")?.categoriaNome).toBe("Outros"); // a escolha foi mantida
+    expect(lista.find((t) => t.descricaoOriginal === "Resgate RDB")?.categoriaNome).toBe("Investimentos/Reserva");
+    expect((await importar(extrato([["2026-10-05", 500, "Resgate RDB"]]))).foraDoTotal).toBe(0);
+  });
+});
