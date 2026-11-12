@@ -39,4 +39,5 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - `cacheComponents` ligado: página que lê cookies/searchParams precisa de `<Suspense>`.
 - Supabase local nas portas 554xx (API 55421, banco 55422, Studio 55423, Mailpit 55424) para não colidir com outros projetos.
 - Tipos do banco: `npm run db:types` depois de mudar migrations.
+- Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.
 - Deploy e configuração do login: docs/DEPLOY.md.

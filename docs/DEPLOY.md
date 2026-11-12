@@ -32,6 +32,12 @@ Em **Authentication → URL Configuration**:
   - `https://*-<seu-usuario>.vercel.app/auth/callback` (previews dos pull requests)
   - `http://localhost:3000/auth/callback` (desenvolvimento)
 
+## 3b. E-mail com código
+
+O login por e-mail manda um **código de 6 números** (e um link, de reserva). No Supabase local isso vem de `supabase/templates/magic_link.html`. Na nuvem:
+
+**Authentication → Emails → Templates → Magic Link**: assunto `Seu código do Sobra` e cole o conteúdo de `supabase/templates/magic_link.html`. O template precisa ter `{{ .Token }}`, senão o e-mail não traz o código.
+
 ## 4. Vercel
 
 1. Em vercel.com → **Add New → Project**, importe o repositório `sobra` do GitHub. O framework é detectado (Next.js).

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isAllowedEmail, safeNextPath } from "@/lib/auth";
 
-export type EstadoLogin = { ok: boolean; mensagem: string } | null;
+export type EstadoLogin = { ok: boolean; mensagem: string; email?: string } | null;
 
 async function callbackUrl(next: string) {
   const h = await headers();
@@ -37,7 +37,34 @@ export async function enviarLink(_prev: EstadoLogin, form: FormData): Promise<Es
   if (error) {
     return { ok: false, mensagem: "Não deu para enviar o link agora. Tente de novo em alguns minutos." };
   }
-  return { ok: true, mensagem: `Link enviado para ${email}. Abra o e-mail neste aparelho.` };
+  return { ok: true, mensagem: `Enviamos um código para ${email}.`, email };
+}
+
+/** Confere o código de 6 dígitos do e-mail e cria a sessão. */
+export async function verificarCodigo(_prev: EstadoLogin, form: FormData): Promise<EstadoLogin> {
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const codigo = String(form.get("codigo") ?? "").replace(/\D/g, "");
+  const next = safeNextPath(String(form.get("next") ?? "/"));
+
+  if (!isAllowedEmail(email)) {
+    return { ok: false, mensagem: "Este e-mail não tem acesso ao Sobra.", email };
+  }
+  if (codigo.length !== 6) {
+    return { ok: false, mensagem: "O código tem 6 números.", email };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({ email, token: codigo, type: "email" });
+
+  if (error || !data.user) {
+    return { ok: false, mensagem: "Código errado ou vencido. Confira o e-mail ou peça outro.", email };
+  }
+  if (!isAllowedEmail(data.user.email)) {
+    await supabase.auth.signOut();
+    return { ok: false, mensagem: "Este e-mail não tem acesso ao Sobra.", email };
+  }
+
+  redirect(next);
 }
 
 export async function entrarComGoogle(form: FormData) {
