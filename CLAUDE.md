@@ -1,0 +1,33 @@
+# Sobra
+
+App pessoal de controle de gastos. A especificação completa está em docs/SPEC.md — leia antes de qualquer tarefa.
+
+## Stack
+- Linguagem: TypeScript no frontend e no backend (Node.js). SQL só em supabase/migrations.
+- Next.js (App Router) na Vercel; backend = Route Handlers em app/api/*/route.ts.
+- Supabase: Postgres (com RLS) + Auth (Google e link mágico), via @supabase/ssr e supabase-js.
+- Tailwind, Recharts, Papaparse. IA: Cloudflare Workers AI via API REST (lib/ai.ts).
+- Testes: Vitest (unitários e integração com Supabase local), Playwright (e2e), GitHub Actions (CI).
+
+## Regras
+- Dinheiro sempre em centavos (inteiro); gasto negativo.
+- Nenhum número exibido vem da IA: tudo de lib/metrics.ts. A IA só recebe o JSON do resumo.
+- SUPABASE_SERVICE_ROLE_KEY e chamadas à IA só no servidor. No navegador, só a chave anon.
+- Middleware exige sessão e e-mail em ALLOWED_EMAILS em tudo, exceto /entrar e /auth.
+- Toda tela em claro e escuro, usando os tokens CSS da SPEC. Interface em português.
+- Mobile-first: testar em 390 px e 1440 px.
+- Implementar SOMENTE a Parte pedida (seção "Plano de execução" da SPEC). Nada das Partes seguintes.
+- Mostrar o plano antes de codar; ao terminar, conferir o "Pronto quando" da Parte, commitar e PARAR.
+- Seguir as imagens de docs/design/ citadas em "Telas de referência" da Parte.
+
+## Testes (obrigatório)
+- Toda função nova em lib/ ganha teste no mesmo commit.
+- Bug corrigido = teste que reproduz o bug antes da correção.
+- Ao terminar qualquer tarefa: rodar `npm run check`; só commitar se passar.
+- Testes nunca chamam a IA real nem o banco de produção (IA simulada, Supabase local).
+- Nenhum extrato real em tests/fixtures.
+
+## Comandos
+- npm run dev | npm run check | npm run test | npm run test:int | npm run test:e2e | npm run ci
+- npx supabase start (banco local para testes)
+- npx supabase db push (aplica migrations) | npx supabase gen types typescript (gera lib/types)
