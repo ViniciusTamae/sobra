@@ -3,13 +3,89 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { sugerirPadrao } from "@/lib/padrao";
+import { CORES } from "@/lib/cores";
 
 export type OpcaoCategoria = { id: number; nome: string; cor: string };
 
 /**
  * Escolher a categoria de um gasto, com "Usar sempre para …" (cria a regra e aplica nos gastos sem categoria).
  * Chips das categorias; "Usar sempre" vem ligado para gastos sem categoria, como no design.
+ * "+ Nova categoria" cria uma categoria ali mesmo e já a deixa escolhida.
  */
+
+function NovaCategoria({ existentes, aoCriar, aoCancelar }: { existentes: OpcaoCategoria[]; aoCriar: (c: OpcaoCategoria) => void; aoCancelar: () => void }) {
+  const [nome, setNome] = useState("");
+  const [cor, setCor] = useState(CORES[7]);
+  const [tipo, setTipo] = useState<"variavel" | "fixo">("variavel");
+  const [criando, setCriando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function criar() {
+    const n = nome.trim();
+    if (n.length < 2) return setErro("Nome com pelo menos 2 letras.");
+    const igual = existentes.find((c) => c.nome.toLowerCase() === n.toLowerCase());
+    if (igual) return aoCriar(igual); // já existe: só escolhe
+    setCriando(true);
+    setErro(null);
+    const res = await fetch("/api/categorias", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: n, cor, tipo }) });
+    setCriando(false);
+    if (res.status === 409) return setErro("Já existe uma categoria com esse nome.");
+    if (!res.ok) return setErro("Não deu para criar. Tente de novo.");
+    const { id } = (await res.json()) as { id: number };
+    aoCriar({ id, nome: n, cor });
+  }
+
+  return (
+    <div className="mt-3 rounded-painel border border-dashed border-texto p-4" role="group" aria-label="Nova categoria">
+      <label htmlFor="nova-cat-nome" className="mb-1.5 block text-[14px] font-bold">Nome da nova categoria</label>
+      <input
+        id="nova-cat-nome"
+        value={nome}
+        onChange={(e) => setNome(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), void criar())}
+        maxLength={40}
+        autoFocus
+        placeholder="Ex.: Pets, Bebidas, Presentes"
+        className="min-h-11 w-full rounded-campo border border-linha bg-campo px-4 text-[15px] focus:border-texto focus:outline-none"
+      />
+      <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Cor">
+        {CORES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={cor === c}
+            aria-label={`Cor ${c}`}
+            onClick={() => setCor(c)}
+            className={`size-8 rounded-[6px] ring-texto ring-offset-2 ring-offset-fundo ${cor === c ? "ring-2" : ""}`}
+            style={{ background: c }}
+          />
+        ))}
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo">
+        {(["variavel", "fixo"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="radio"
+            aria-checked={tipo === t}
+            onClick={() => setTipo(t)}
+            className={`min-h-11 rounded-campo border text-[14px] font-semibold ${tipo === t ? "border-texto bg-texto text-fundo" : "border-linha"}`}
+          >
+            {t === "fixo" ? "fixo (entra na meta)" : "variável"}
+          </button>
+        ))}
+      </div>
+      {erro && <p role="alert" className="mt-2 text-[13px] font-semibold text-estouro">{erro}</p>}
+      <div className="mt-3 flex gap-2">
+        <button type="button" onClick={() => void criar()} disabled={criando} className="min-h-11 flex-1 rounded-campo bg-texto font-bold text-fundo disabled:opacity-60">
+          {criando ? "Criando…" : "Criar e escolher"}
+        </button>
+        <button type="button" onClick={aoCancelar} className="min-h-11 px-3 font-semibold text-apagado">Cancelar</button>
+      </div>
+    </div>
+  );
+}
 export function TrocarCategoria({
   transacaoId,
   descricao,
@@ -29,6 +105,9 @@ export function TrocarCategoria({
   const [padrao, setPadrao] = useState(() => sugerirPadrao(descricao));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [criadas, setCriadas] = useState<OpcaoCategoria[]>([]);
+  const [criando, setCriando] = useState(false);
+  const opcoes = [...categorias, ...criadas.filter((c) => !categorias.some((x) => x.id === c.id))];
 
   async function salvar() {
     if (escolhida === null) return setErro("Escolha uma categoria.");
@@ -46,7 +125,7 @@ export function TrocarCategoria({
       return setErro(j.erro ? `Não deu para salvar: ${j.erro}.` : "Não deu para salvar. Tente de novo.");
     }
     const { aplicadaEm } = (await res.json()) as { aplicadaEm: number };
-    const nome = categorias.find((c) => c.id === escolhida)?.nome ?? "";
+    const nome = opcoes.find((c) => c.id === escolhida)?.nome ?? "";
     aoTerminar(
       usarSempre
         ? `Agora em ${nome}. Regra criada${aplicadaEm > 0 ? ` e aplicada em mais ${aplicadaEm} gasto${aplicadaEm > 1 ? "s" : ""}` : ""}.`
@@ -60,7 +139,7 @@ export function TrocarCategoria({
       <fieldset>
         <legend className="mb-2 text-[14px] font-bold">Categoria</legend>
         <div className="flex flex-wrap gap-2">
-          {categorias.map((c) => {
+          {opcoes.map((c) => {
             const ativo = escolhida === c.id;
             return (
               <button
@@ -78,7 +157,27 @@ export function TrocarCategoria({
               </button>
             );
           })}
+          {!criando && (
+            <button
+              type="button"
+              onClick={() => setCriando(true)}
+              className="inline-flex min-h-11 items-center rounded-full border border-dashed border-texto px-3.5 text-[14px] font-semibold"
+            >
+              + Nova categoria
+            </button>
+          )}
         </div>
+        {criando && (
+          <NovaCategoria
+            existentes={opcoes}
+            aoCancelar={() => setCriando(false)}
+            aoCriar={(c) => {
+              setCriadas((xs) => (xs.some((x) => x.id === c.id) ? xs : [...xs, c]));
+              setEscolhida(c.id);
+              setCriando(false);
+            }}
+          />
+        )}
       </fieldset>
 
       <label className="mt-4 flex min-h-11 items-center gap-3 text-[15px]">

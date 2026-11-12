@@ -29,7 +29,7 @@ export function Dialogo({
       onClose={aoFechar}
       onClick={(e) => e.target === ref.current && aoFechar()}
       aria-label={titulo}
-      className="m-0 mt-auto w-full max-w-none rounded-t-[16px] bg-fundo p-0 text-texto backdrop:bg-black/50 min-[760px]:m-auto min-[760px]:max-w-[440px] min-[760px]:rounded-painel"
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-[16px] bg-fundo p-0 text-texto backdrop:bg-black/50 min-[760px]:m-auto min-[760px]:max-h-[88dvh] min-[760px]:max-w-[440px] min-[760px]:rounded-painel"
     >
       <div className="px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] min-[760px]:p-6">
         <div className="mb-4 flex items-start justify-between gap-4">

@@ -179,3 +179,35 @@ test("acessibilidade: nenhuma violação séria nas telas principais (claro e es
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(r.violations.filter((v) => v.impact === "serious" || v.impact === "critical").map((v) => v.id)).toEqual([]);
 });
+
+test("gastos: criar categoria nova direto no 'escolher categoria'", async ({ page, isMobile }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importarAmbos(page);
+  await page.goto("/gastos?mes=2026-10");
+  const lista = isMobile ? page.locator("section[aria-label]") : page.locator("table");
+
+  await lista.getByText("Pag*Loja do Ze").click();
+  const detalhes = page.getByRole("dialog", { name: "Detalhes do gasto" });
+  await detalhes.getByRole("button", { name: "+ Nova categoria" }).click();
+  await detalhes.getByLabel("Nome da nova categoria").fill("Teste Bebidas");
+  await detalhes.getByRole("radio", { name: "fixo (entra na meta)" }).click();
+  await detalhes.getByRole("button", { name: "Criar e escolher" }).click();
+
+  const chip = detalhes.getByRole("button", { name: /Teste Bebidas/ });
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await detalhes.getByRole("checkbox", { name: /Usar sempre/ }).uncheck();
+  await detalhes.getByRole("button", { name: "Salvar categoria" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Agora em Teste Bebidas." })).toBeVisible();
+
+  // Nome repetido não cria outra: só escolhe a existente
+  await lista.getByText("Estorno Loja Exemplo").click();
+  await detalhes.getByRole("button", { name: "+ Nova categoria" }).click();
+  await detalhes.getByLabel("Nome da nova categoria").fill("teste bebidas");
+  await detalhes.getByRole("button", { name: "Criar e escolher" }).click();
+  await expect(detalhes.getByRole("button", { name: /Teste Bebidas/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(detalhes.getByRole("button", { name: /Teste Bebidas/ })).toHaveCount(1);
+
+  // E ela está em Ajustes, como fixa
+  await page.goto("/ajustes");
+  await expect(page.getByRole("button", { name: "Teste Bebidas: fixo. Trocar para variável" })).toBeVisible();
+});
