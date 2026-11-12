@@ -100,10 +100,12 @@ export async function importar(e: EntradaImportacao): Promise<{ importacaoId: nu
   return db().begin(async (tx) => {
     const sql = tx as unknown as postgres.Sql;
     const { contaId, linhas } = await calcular(sql, e, true);
+    const datas = e.transacoes.map((t) => t.data).sort();
 
     const [imp] = await sql<{ id: number }[]>`
-      insert into importacoes (arquivo_cifrado, conta_id, formato, linhas_lidas, linhas_novas, fatura_aberta)
-      values (${cifrar(e.arquivo, CTX.arquivo)}, ${contaId}, ${e.formato}, ${e.transacoes.length}, 0, ${e.faturaAberta})
+      insert into importacoes (arquivo_cifrado, conta_id, formato, linhas_lidas, linhas_novas, fatura_aberta, periodo_inicio, periodo_fim)
+      values (${cifrar(e.arquivo, CTX.arquivo)}, ${contaId}, ${e.formato}, ${e.transacoes.length}, 0, ${e.faturaAberta},
+              ${datas[0]}, ${datas[datas.length - 1]})
       returning id`;
 
     let inseridas = 0;

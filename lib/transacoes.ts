@@ -17,6 +17,7 @@ export type Transacao = {
   categoriaId: number | null;
   categoriaNome: string | null;
   categoriaCor: string | null;
+  categoriaTipo: "fixo" | "variavel" | "receita" | null;
   precisaRevisao: boolean;
   ignorarNoTotal: boolean;
   origem: "regra" | "ia" | "manual";
@@ -79,6 +80,15 @@ function limitesDoMes(mes: string) {
 /** Transações do mês, decifradas no servidor. Busca e filtro rodam aqui (o banco só vê texto cifrado). */
 export async function listarTransacoes(f: FiltroTransacoes): Promise<Transacao[]> {
   const { inicio, fim } = limitesDoMes(f.mes);
+  return aplicarFiltro(await listarPeriodo(inicio, fim), f);
+}
+
+/** Do primeiro dia de `mesInicio` ao último dia de `mesFim` (AAAA-MM), decifradas. */
+export async function listarMeses(mesInicio: string, mesFim: string): Promise<Transacao[]> {
+  return listarPeriodo(limitesDoMes(mesInicio).inicio, limitesDoMes(mesFim).fim);
+}
+
+async function listarPeriodo(inicio: string, fim: string): Promise<Transacao[]> {
   const linhas = await db()<
     {
       id: number;
@@ -92,6 +102,7 @@ export async function listarTransacoes(f: FiltroTransacoes): Promise<Transacao[]
       categoria_id: number | null;
       categoria_nome: string | null;
       categoria_cor: string | null;
+      categoria_tipo: "fixo" | "variavel" | "receita" | null;
       precisa_revisao: boolean;
       ignorar_no_total: boolean;
       origem_categoria: "regra" | "ia" | "manual";
@@ -99,7 +110,7 @@ export async function listarTransacoes(f: FiltroTransacoes): Promise<Transacao[]
   >`
     select t.id, to_char(t.data, 'YYYY-MM-DD') as data, t.descricao_original_cifrada, t.descricao_cifrada, t.valor_cifrado,
            t.conta_id, c.nome as conta_nome, c.tipo as conta_tipo,
-           t.categoria_id, k.nome as categoria_nome, k.cor as categoria_cor,
+           t.categoria_id, k.nome as categoria_nome, k.cor as categoria_cor, k.tipo as categoria_tipo,
            t.precisa_revisao, t.ignorar_no_total, t.origem_categoria
       from transacoes t
       join contas c on c.id = t.conta_id
@@ -107,7 +118,7 @@ export async function listarTransacoes(f: FiltroTransacoes): Promise<Transacao[]
      where t.data between ${inicio} and ${fim}
      order by t.data desc, t.id desc`;
 
-  const lista: Transacao[] = linhas.map((l) => ({
+  return linhas.map((l) => ({
     id: l.id,
     data: l.data,
     descricaoOriginal: decifrar(l.descricao_original_cifrada, CTX.descricaoOriginal),
@@ -119,12 +130,11 @@ export async function listarTransacoes(f: FiltroTransacoes): Promise<Transacao[]
     categoriaId: l.categoria_id,
     categoriaNome: l.categoria_nome,
     categoriaCor: l.categoria_cor,
+    categoriaTipo: l.categoria_tipo,
     precisaRevisao: l.precisa_revisao,
     ignorarNoTotal: l.ignorar_no_total,
     origem: l.origem_categoria,
   }));
-
-  return aplicarFiltro(lista, f);
 }
 
 /** Filtro por categoria ("sem" = sem categoria) e busca na descrição. Roda no servidor, sobre dados decifrados. */
@@ -139,7 +149,7 @@ export function aplicarFiltro(lista: Transacao[], f: Pick<FiltroTransacoes, "cat
   return r;
 }
 
-const SEM_CATEGORIA = { nome: "Sem categoria", cor: "var(--muted)" };
+const SEM_CATEGORIA = { nome: "Sem categoria", cor: "repeating-linear-gradient(135deg, var(--muted) 0 3px, var(--empty) 3px 6px)" };
 
 /** Totais do que está na tela. Só gastos (valor negativo) que contam no total. */
 export function resumirFiltro(lista: Transacao[]): ResumoFiltro {

@@ -1,5 +1,143 @@
-import { EmptyTab } from "@/components/EmptyTab";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { MonthPicker } from "@/components/MonthPicker";
+import { SegmentedBar } from "@/components/SegmentedBar";
+import { ReservaBloco } from "@/components/mes/ReservaBloco";
+import { dataCurta, hojeSP, nomeMes, reaisInteiros, valor } from "@/lib/format";
+import { mesesComDados } from "@/lib/transacoes";
+import { resumoParaTela } from "@/lib/resumo";
+import { filtroTransacoes } from "@/lib/transacoes";
 
-export default function Page() {
-  return <EmptyTab titulo="Mês" texto="Aqui vai aparecer quanto sobrou no mês, para onde foi o dinheiro e a reserva." />;
+export const metadata: Metadata = { title: "Mês · Sobra" };
+
+const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
+function Variacao({ pct, mesAnterior }: { pct: number | null; mesAnterior: string }) {
+  if (pct === null) return null;
+  const cor = pct >= 0 ? "text-positivo" : "text-estouro";
+  return (
+    <>
+      {" · "}
+      <strong className={cor}>
+        {pct >= 0 ? "+" : "−"}
+        {Math.abs(pct)}% que {nomeMes(mesAnterior, true)}
+      </strong>
+    </>
+  );
+}
+
+async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  const sp = await searchParams;
+  const meses = await mesesComDados();
+  const pedido = filtroTransacoes.shape.mes.safeParse(sp.mes);
+  const mes = pedido.success ? pedido.data : (meses[0] ?? hojeSP().slice(0, 7));
+  const r = await resumoParaTela(mes);
+  const { entrouCentavos, saiuCentavos, sobrouCentavos } = r.totais;
+  const faltou = sobrouCentavos < 0;
+
+  const cabecalho = (
+    <div className="mb-6 flex items-center justify-between">
+      <MonthPicker mes={mes} meses={meses} />
+      <Link href="/importar" className="hidden min-h-11 items-center rounded-campo bg-texto px-5 text-[15px] font-bold text-fundo min-[760px]:inline-flex">
+        Importar extrato
+      </Link>
+    </div>
+  );
+
+  if (!r.temDados) {
+    return (
+      <>
+        {cabecalho}
+        <section className="max-w-md">
+          <h1 className="text-[22px] font-bold">Nada em {nomeMes(mes, true)} ainda</h1>
+          <p className="mt-3 text-apagado">Importe a fatura do cartão e o extrato da conta para ver quanto sobrou e para onde foi o dinheiro.</p>
+          <Link href="/importar" className="mt-6 inline-flex min-h-12 items-center rounded-campo bg-cta px-6 font-extrabold text-cta-texto">
+            Importar extrato
+          </Link>
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {cabecalho}
+      <div className="flex flex-wrap gap-x-12 gap-y-8">
+        {/* Coluna esquerda (3/5): sobra, barra e legenda */}
+        <section aria-labelledby="sobra" className="min-w-0 flex-[3_1_420px]">
+          <h1 id="sobra" className="flex items-center gap-3 text-[16px] text-apagado">
+            {faltou ? "Faltou este mês" : "Sobrou este mês"}
+            {r.provisorio && (
+              <span title="A fatura deste mês ainda está aberta" className="rounded-[4px] border border-apagado px-1.5 py-0.5 text-[11px] font-extrabold tracking-[0.1em]">
+                PROVISÓRIO
+              </span>
+            )}
+          </h1>
+          <p className={`num-grande mt-2 text-[76px] min-[760px]:text-[104px] ${faltou ? "text-estouro" : ""}`}>{reaisInteiros(sobrouCentavos)}</p>
+          <p className="mt-3 text-[15px] text-apagado">
+            {entrouCentavos > 0 ? (
+              <>de {reaisInteiros(entrouCentavos)} que entraram</>
+            ) : (
+              <>
+                nada entrou na conta ·{" "}
+                <Link href="/importar" className="font-semibold text-texto underline underline-offset-2">importe o extrato da conta</Link>
+              </>
+            )}
+            <span className="hidden min-[760px]:inline"> · saíram {reaisInteiros(saiuCentavos)}</span>
+            <Variacao pct={r.variacaoSobraPct} mesAnterior={r.mesAnterior} />
+          </p>
+
+          <div className="mt-6">
+            <SegmentedBar
+              altura={44}
+              rotulo={`Para onde foi o dinheiro: ${r.legenda.map((f) => `${f.nome} ${reaisInteiros(f.centavos)}`).join(", ")}`}
+              partes={r.legenda.map((f) => ({ chave: `${f.categoriaId}-${f.nome}`, cor: f.cor, valor: f.centavos, nome: f.nome }))}
+            />
+          </div>
+          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 text-[16px] min-[760px]:grid-cols-3 min-[760px]:text-[15px]">
+            {r.legenda.map((f) => (
+              <li key={`${f.categoriaId}-${f.nome}`} className="flex items-center gap-2.5">
+                <span className="size-3 shrink-0 rounded-[2px]" style={{ background: f.cor }} aria-hidden="true" />
+                <span className="min-w-0 flex-1 truncate">{f.nome}</span>
+                <span className="valor font-bold">{inteiro.format(Math.round(f.centavos / 100))}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Coluna direita (2/5): reserva, dica (Parte 4) e maiores gastos */}
+        <div className="min-w-0 flex-[2_1_300px] border-t border-linha pt-8 min-[760px]:border-0 min-[760px]:pt-0">
+          <ReservaBloco reserva={r.reserva} mesesReserva={r.mesesReserva} />
+
+          {r.maioresGastos.length > 0 && (
+            <section aria-labelledby="maiores" className="mt-10 hidden border-t border-linha pt-8 min-[760px]:block">
+              <h2 id="maiores" className="text-[17px] font-bold">Maiores gastos</h2>
+              <ul className="mt-3">
+                {r.maioresGastos.map((g, i) => (
+                  <li key={i} className="flex items-center gap-3 border-b border-linha py-3 text-[15px]">
+                    <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: g.cor }} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate" title={g.categoria}>{g.descricao}</span>
+                    <span className="valor text-[13px] text-apagado">{dataCurta(g.data)}</span>
+                    <span className="valor w-[88px] text-right font-bold">{valor(g.centavos)}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link href={`/gastos?mes=${mes}`} className="mt-3 inline-flex min-h-11 items-center text-[14px] font-semibold underline underline-offset-4">
+                Ver todos os gastos
+              </Link>
+            </section>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function Page({ searchParams }: PageProps<"/">) {
+  return (
+    <Suspense fallback={<p className="text-apagado">Carregando o mês…</p>}>
+      <Conteudo searchParams={searchParams as Promise<{ mes?: string }>} />
+    </Suspense>
+  );
 }

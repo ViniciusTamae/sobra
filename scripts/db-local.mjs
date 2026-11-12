@@ -6,7 +6,7 @@
 //                                                       com a migration e o seed; os testes nunca tocam nos seus dados.
 // Imprime a DATABASE_URL (do banco de testes quando --teste).
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import postgres from "postgres";
 
 const SENHA_LOCAL = "sobra_local"; // só vale no banco local de desenvolvimento/testes
@@ -49,7 +49,10 @@ try {
     const t = postgres(comBanco(adminUrl, BANCO_TESTE), { max: 1, onnotice: () => {} });
     try {
       // Papéis do Supabase existem no cluster; o banco novo só precisa das tabelas, permissões e seed.
-      await t.unsafe(readFileSync(new URL("../supabase/migrations/0001_init.sql", import.meta.url), "utf8"));
+      const pasta = new URL("../supabase/migrations/", import.meta.url);
+      for (const arq of readdirSync(pasta).filter((f) => f.endsWith(".sql")).sort()) {
+        await t.unsafe(readFileSync(new URL(arq, pasta), "utf8"));
+      }
       await t.unsafe(readFileSync(new URL("../supabase/seed.sql", import.meta.url), "utf8"));
       await autorizar(t);
     } finally {

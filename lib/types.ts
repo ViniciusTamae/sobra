@@ -151,6 +151,8 @@ export type Database = {
           id: number;
           linhas_lidas: number;
           linhas_novas: number;
+          periodo_fim: string | null;
+          periodo_inicio: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -162,6 +164,8 @@ export type Database = {
           id?: number;
           linhas_lidas: number;
           linhas_novas: number;
+          periodo_fim?: string | null;
+          periodo_inicio?: string | null;
         };
         Update: {
           arquivo_cifrado?: string;
@@ -172,6 +176,8 @@ export type Database = {
           id?: number;
           linhas_lidas?: number;
           linhas_novas?: number;
+          periodo_fim?: string | null;
+          periodo_inicio?: string | null;
         };
         Relationships: [
           {

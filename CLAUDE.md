@@ -42,6 +42,7 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Supabase local nas portas 554xx (API 55421, banco 55422, Studio 55423, Mailpit 55424) para não colidir com outros projetos.
 - Testes de integração e e2e usam o banco `sobra_teste` (recriado a cada rodada pelo global setup); nunca truncar o banco do app.
 - Fatura do Nubank: valor entre aspas no formato BR ("1.234,56", "- 3.120,45"); compra vem positiva e vira gasto negativo; "Pagamento recebido" = ignorar_no_total.
+- Métricas (lib/metrics.ts): entrou = positivos da CONTA; estorno no cartão abate gasto; ignorar_no_total fora de tudo. Migrations novas sempre em arquivo novo (0002, 0003…): o banco local tem dados reais.
 - Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
 - Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.
 - Deploy e configuração do login: docs/DEPLOY.md.
