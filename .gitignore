@@ -9,3 +9,7 @@ test-results/
 # extratos reais nunca entram no repo
 *.ofx
 dados/
+*.tsbuildinfo
+next-env.d.ts
+/blob-report/
+/playwright/.cache/

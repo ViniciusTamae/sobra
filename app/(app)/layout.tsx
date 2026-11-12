@@ -1,0 +1,24 @@
+import Link from "next/link";
+import { SideNav } from "@/components/SideNav";
+import { BottomNav } from "@/components/BottomNav";
+import { Logo } from "@/components/Logo";
+
+/** Menu lateral no computador; abaixo de 760 px, cabeçalho com logo + barra inferior. */
+export default function AppLayout({ children }: LayoutProps<"/">) {
+  return (
+    <div className="flex min-h-dvh">
+      <SideNav />
+      <div className="min-w-0 flex-1">
+        <header className="flex items-center justify-between px-5 pt-8 min-[760px]:hidden">
+          <Link href="/" aria-label="sobra — início" className="text-[30px]">
+            <Logo />
+          </Link>
+        </header>
+        <main className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-28 min-[760px]:px-10 min-[760px]:pt-10 min-[760px]:pb-16">
+          {children}
+        </main>
+      </div>
+      <BottomNav />
+    </div>
+  );
+}

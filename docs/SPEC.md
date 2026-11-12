@@ -544,7 +544,7 @@ end $$;
 
 ### Rotas da API
 
-Todas exigem sessão (exceto `/a``uth/callback` e `/api/sync`, que usa `CRON_SECRET`) e respondem JSON.
+Todas exigem sessão (exceto `/auth/callback` e `/api/sync`, que usa `CRON_SECRET`) e respondem JSON.
 
 | Método e rota | O que faz | Fase |
 |---|---|---|
@@ -640,7 +640,7 @@ Toda mudança de código passa pela mesma bateria de verificações antes de che
 - Testes nunca chamam a IA de verdade nem o banco de produção; a IA é simulada e o banco é o Supabase local.
 - Cobertura mínima de 80% em `lib/parse` e `lib/metrics` (onde mora o dinheiro); o resto sem meta rígida.
 
-**Scripts no ****`package.json`****:** `check` (tipos + lint + unitários), `test` (unitários), `test:int` (integração), `test:e2e` (Playwright), `ci` (tudo, na ordem do GitHub Actions).
+**Scripts no `package.json`:** `check` (tipos + lint + unitários), `test` (unitários), `test:int` (integração), `test:e2e` (Playwright), `ci` (tudo, na ordem do GitHub Actions).
 
 ### Modelo de CLAUDE.md
 

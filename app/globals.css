@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* Tema escuro pela classe .dark no <html> (definida pelo script de tema no layout). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens do estilo Feira (docs/SPEC.md, "Tokens de design"). */
+:root {
+  --bg: #F6F1E8;      --fg: #1A1916;      --muted: #5E584D;
+  --rule: #DDD5C6;    --field: #EDE6D9;   --side: #EFE8DC;
+  --empty: #E4DCCD;   --positive: #3F6E3E; --over: #B13A21;
+  --review-bg: #EDE6D9; --review-line: #DCD2C0;   /* bloco Para revisar (Areia) */
+  --cta: #C8452A;     --cta-fg: #FFFFFF;
+  --cat-moradia: #C8452A;   --cat-mercado: #E9A93B;  --cat-familia: #2E5EAA;
+  --cat-delivery: #8E4162;  --cat-transporte: #4E7D4D; --cat-outros: #A39A8A;
+  color-scheme: light;
+}
+.dark {
+  --bg: #1A1916;      --fg: #F3EEE4;      --muted: #ADA698;
+  --rule: #38352F;    --field: #24221E;   --side: #12110F;
+  --empty: #38352F;   --positive: #8FC48D; --over: #E06A4E;
+  --review-bg: #24221E; --review-line: #3A3731;
+  --cat-outros: #6E685D;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-fundo: var(--bg);
+  --color-texto: var(--fg);
+  --color-apagado: var(--muted);
+  --color-linha: var(--rule);
+  --color-campo: var(--field);
+  --color-lateral: var(--side);
+  --color-vazio: var(--empty);
+  --color-positivo: var(--positive);
+  --color-estouro: var(--over);
+  --color-revisar: var(--review-bg);
+  --color-revisar-linha: var(--review-line);
+  --color-cta: var(--cta);
+  --color-cta-texto: var(--cta-fg);
+  --color-cat-moradia: var(--cat-moradia);
+  --color-cat-mercado: var(--cat-mercado);
+  --color-cat-familia: var(--cat-familia);
+  --color-cat-delivery: var(--cat-delivery);
+  --color-cat-transporte: var(--cat-transporte);
+  --color-cat-outros: var(--cat-outros);
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-campo: 8px;
+  --radius-painel: 12px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+  }
+}
+
+@layer components {
+  /* Números grandes: Archivo 900 condensada. */
+  .num-grande {
+    font-weight: 900;
+    font-stretch: 75%;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+    line-height: 0.9;
+  }
+  /* Logo "sobra": 900 larga. */
+  .logo {
+    font-weight: 900;
+    font-stretch: 125%;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .valor {
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -31,3 +31,11 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - npm run dev | npm run check | npm run test | npm run test:int | npm run test:e2e | npm run ci
 - npx supabase start (banco local para testes)
 - npx supabase db push (aplica migrations) | npx supabase gen types typescript (gera lib/types)
+
+## Notas do ambiente (decididas na Parte 1)
+- Node 24 (`.nvmrc`). Vitest 5 não roda no Node 20: use `nvm use` antes dos comandos.
+- Next.js 16: o "middleware.ts" da SPEC é o `proxy.ts` (mesma função, nome novo). Leia `node_modules/next/dist/docs/` antes de usar APIs do Next (ver AGENTS.md).
+- `cacheComponents` ligado: página que lê cookies/searchParams precisa de `<Suspense>`.
+- Supabase local nas portas 554xx (API 55421, banco 55422, Studio 55423, Mailpit 55424) para não colidir com outros projetos.
+- Tipos do banco: `npm run db:types` depois de mudar migrations.
+- Deploy e configuração do login: docs/DEPLOY.md.
