@@ -11,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#F6F1E8",
+    background_color: "#000000", // tela de abertura combina com o ícone (S branco no preto)
     theme_color: "#F6F1E8",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
