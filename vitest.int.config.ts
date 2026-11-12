@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 import { fileURLToPath } from "node:url";
 
-/** Testes de integração: rodam contra o Supabase local (`npx supabase start`), nunca produção. */
+/** Testes de integração: Supabase local (`npx supabase start`), banco de testes próprio (sobra_teste). Nunca produção. */
 export default defineConfig({
   resolve: {
     alias: {
@@ -11,6 +11,7 @@ export default defineConfig({
   },
   test: {
     include: ["tests/int/**/*.int.test.ts"],
+    globalSetup: ["tests/int/global-setup.ts"],
     environment: "node",
     testTimeout: 20_000,
     fileParallelism: false,

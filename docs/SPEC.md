@@ -430,8 +430,11 @@ sobra/                           # tudo em TypeScript (Node.js), exceto o SQL
 ├─ lib/
 │  ├─ parse/nubank-csv.ts, parse/ofx.ts
 │  ├─ parse/normalize.ts         # descrição, valor em centavos, datas
-│  ├─ parse/hash.ts              # sha256(data|descricao_original|valor|conta)
-│  ├─ categorize.ts              # regras primeiro, depois IA em lote
+│  ├─ parse/hash.ts              # chave de deduplicação (id do banco, ou data|descrição|valor|conta|ordem) → HMAC no servidor
+│  ├─ regras.ts                  # regras (cifradas) + regras iniciais; categorização por palavra inteira
+│  ├─ importar.ts                # prévia e importação (recalcula tudo no servidor)
+│  ├─ transacoes.ts              # listar/filtrar (decifrado no servidor), + Gasto, excluir
+│  ├─ categorize.ts              # (Parte 4) regras primeiro, depois IA em lote
 │  ├─ metrics.ts                 # totais, variação, anomalias, recorrentes, reserva
 │  ├─ ai.ts                      # cliente Workers AI (REST), trocável
 │  ├─ crypto.ts                  # AES-256-GCM + HMAC (seção Segurança dos dados)
@@ -633,6 +636,8 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Next.js 16: o "middleware.ts" da SPEC é o `proxy.ts` (mesma função, nome novo). Leia `node_modules/next/dist/docs/` antes de usar APIs do Next (ver AGENTS.md).
 - `cacheComponents` ligado: página que lê cookies/searchParams precisa de `<Suspense>`.
 - Supabase local nas portas 554xx (API 55421, banco 55422, Studio 55423, Mailpit 55424) para não colidir com outros projetos.
+- Testes de integração e e2e usam o banco `sobra_teste` (recriado a cada rodada pelo global setup); nunca truncar o banco do app.
+- Fatura do Nubank: valor entre aspas no formato BR ("1.234,56", "- 3.120,45"); compra vem positiva e vira gasto negativo; "Pagamento recebido" = ignorar_no_total.
 - Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
 - Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.
 - Deploy e configuração do login: docs/DEPLOY.md.

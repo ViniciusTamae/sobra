@@ -1,17 +1,18 @@
 import { defineConfig } from "@playwright/test";
 import { randomBytes } from "node:crypto";
-import { localSupabase, prepararBancoLocal } from "./tests/helpers/supabase-local";
+import { localSupabase, urlAppTeste } from "./tests/helpers/supabase-local";
+import { EMAIL_TESTE } from "./tests/e2e/constantes";
 
-/** E-mail autorizado só nos testes (o servidor de teste sobe com esta lista). */
-export const EMAIL_TESTE = "teste@sobra.local";
+export { EMAIL_TESTE };
 const PORTA = 3100;
 const sb = localSupabase();
-// Banco local preparado com o e-mail de teste; chave de criptografia descartável por execução.
-const DATABASE_URL = prepararBancoLocal(EMAIL_TESTE);
+// Banco de testes (recriado no global setup); chave de criptografia descartável por execução.
+const DATABASE_URL = urlAppTeste();
 const DATA_ENCRYPTION_KEY = process.env.E2E_DATA_ENCRYPTION_KEY ?? (process.env.E2E_DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64"));
 
 export default defineConfig({
   testDir: "tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,

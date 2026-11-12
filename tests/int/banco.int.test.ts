@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 import { randomBytes } from "node:crypto";
-import { localSupabase, prepararBancoLocal } from "../helpers/supabase-local";
+import { localSupabase, urlAdminTeste, urlAppPrincipal, urlAppTeste } from "../helpers/supabase-local";
+import { EMAIL_INT } from "./global-setup";
 import { cifrar, cifrarCentavos, decifrar, decifrarCentavos, hmac } from "@/lib/crypto";
 import { emailAutorizado } from "@/lib/allowlist";
 import { db } from "@/lib/db";
@@ -19,15 +20,16 @@ const TABELAS = [
 ] as const;
 
 const sb = localSupabase();
-const EMAIL_OK = "int@sobra.local";
+const EMAIL_OK = EMAIL_INT;
 const SENHA = `senha-${randomBytes(8).toString("hex")}`;
 
-const admin = postgres(sb.adminDbUrl, { max: 1, onnotice: () => {} });
+const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} }); // banco de testes
+const adminPrincipal = postgres(sb.adminDbUrl, { max: 1, onnotice: () => {} }); // onde fica o auth
 const authAdmin = createClient(sb.url, sb.serviceRoleKey, { auth: { persistSession: false } });
 let userId: string | undefined;
 
 beforeAll(async () => {
-  process.env.DATABASE_URL = prepararBancoLocal(EMAIL_OK);
+  process.env.DATABASE_URL = urlAppTeste();
   process.env.DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
   const { data, error } = await authAdmin.auth.admin.createUser({ email: EMAIL_OK, password: SENHA, email_confirm: true });
   if (error) throw error;
@@ -37,6 +39,7 @@ beforeAll(async () => {
 afterAll(async () => {
   if (userId) await authAdmin.auth.admin.deleteUser(userId);
   await admin.end();
+  await adminPrincipal.end();
   await db().end();
   globalThis.__sobraDb = undefined;
 });
@@ -47,9 +50,9 @@ describe("migration", () => {
     expect(r).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
   });
 
-  it("seed: 15 categorias e 2 contas; nenhum e-mail real no seed", async () => {
+  it("seed: 15 categorias e 3 contas; nenhum e-mail real no seed", async () => {
     expect((await admin`select count(*)::int as n from categorias`)[0].n).toBe(15);
-    expect((await admin`select nome from contas order by id`).map((c) => c.nome)).toEqual(["Nubank cartão", "Nubank conta"]);
+    expect((await admin`select nome from contas order by id`).map((c) => c.nome)).toEqual(["Nubank cartão", "Nubank conta", "Dinheiro"]);
   });
 });
 
@@ -85,7 +88,7 @@ describe("cadastro bloqueado no banco (gancho before_user_created)", () => {
     const anon = createClient(sb.url, sb.anonKey, { auth: { persistSession: false } });
     const { error } = await anon.auth.signUp({ email: "invasor@exemplo.com", password: "senha-forte-123" });
     expect(error).not.toBeNull();
-    const [r] = await admin`select count(*)::int as n from auth.users where email = 'invasor@exemplo.com'`;
+    const [r] = await adminPrincipal`select count(*)::int as n from auth.users where email = 'invasor@exemplo.com'`;
     expect(r.n).toBe(0);
   });
 });
@@ -102,7 +105,9 @@ describe("usuário do app (sobra_app)", () => {
     await expect(db()`insert into emails_autorizados (email) values ('invasor@x.com')`).rejects.toThrow(/permission denied/);
     await expect(db()`create table invasao (x int)`).rejects.toThrow(/permission denied/);
     await expect(db()`drop table transacoes`).rejects.toThrow(/must be owner|permission denied/);
-    await expect(db()`select * from auth.users`).rejects.toThrow(/permission denied/);
+    const principal = postgres(urlAppPrincipal(), { max: 1 });
+    await expect(principal`select * from auth.users`).rejects.toThrow(/permission denied/);
+    await principal.end();
   });
 
   it("grava cifrado: o banco só vê texto embaralhado", async () => {

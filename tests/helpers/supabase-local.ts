@@ -37,10 +37,28 @@ export function localSupabase(): LocalSupabase {
   return cache;
 }
 
-/** Prepara o banco local (senha do sobra_app + e-mails autorizados) e devolve a DATABASE_URL do app. */
-export function prepararBancoLocal(...emails: string[]): string {
-  return execSync(`node scripts/db-local.mjs ${emails.map((e) => JSON.stringify(e)).join(" ")}`, {
+/**
+ * Recria do zero o banco de TESTES (sobra_teste) e autoriza os e-mails dados.
+ * Chamado uma vez por rodada (global setup do Vitest e do Playwright). Nunca toca no banco do app.
+ */
+export function prepararBancoTeste(...emails: string[]): string {
+  return execSync(`node scripts/db-local.mjs --teste ${emails.map((e) => JSON.stringify(e)).join(" ")}`, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
   }).trim();
 }
+
+function trocarBanco(url: string, banco: string, usuario?: string, senha?: string) {
+  const u = new URL(url);
+  u.pathname = `/${banco}`;
+  if (usuario) u.username = usuario;
+  if (senha) u.password = senha;
+  return u.toString();
+}
+
+/** DATABASE_URL do app apontando para o banco de testes (sem efeitos colaterais). */
+export const urlAppTeste = () => trocarBanco(localSupabase().adminDbUrl, "sobra_teste", "sobra_app", "sobra_local");
+/** Superusuário no banco de testes, para preparar e inspecionar. */
+export const urlAdminTeste = () => trocarBanco(localSupabase().adminDbUrl, "sobra_teste");
+/** sobra_app no banco principal (onde ficam auth.users), para testar permissões. */
+export const urlAppPrincipal = () => trocarBanco(localSupabase().adminDbUrl, new URL(localSupabase().adminDbUrl).pathname.slice(1), "sobra_app", "sobra_local");

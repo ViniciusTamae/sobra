@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { EMAIL_TESTE } from "../../playwright.config";
+import { EMAIL_TESTE } from "./constantes";
 import { contarEmails, entrar, pedirCodigo } from "./helpers";
 
 test("e-mail fora da lista: resposta neutra e nenhum e-mail enviado", async ({ page }) => {

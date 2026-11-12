@@ -17,6 +17,8 @@ export default defineConfig({
       provider: "v8",
       include: ["lib/**/*.ts"],
       exclude: ["lib/types.ts", "lib/supabase/**"],
+      // SPEC: mínimo de 80% onde mora o dinheiro (lib/metrics entra na Parte 3).
+      thresholds: { "lib/parse/**": { lines: 80, branches: 80, functions: 80, statements: 80 } },
     },
   },
 });

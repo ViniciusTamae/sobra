@@ -1,0 +1,149 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import postgres from "postgres";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { urlAdminTeste, urlAppTeste } from "../helpers/supabase-local";
+import { lerExtrato } from "@/lib/parse";
+import { importar, previaImportacao, type EntradaImportacao } from "@/lib/importar";
+import { criarTransacao, excluirTransacao, listarTransacoes, mesesComDados, resumirFiltro } from "@/lib/transacoes";
+import { db } from "@/lib/db";
+
+const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} }); // banco de testes, nunca o do app
+
+function entrada(nomeFixture: string, nomeArquivo = nomeFixture): EntradaImportacao {
+  const r = lerExtrato(nomeArquivo, readFileSync(new URL(`../fixtures/${nomeFixture}`, import.meta.url), "utf8"));
+  return { arquivo: nomeArquivo, tipo: r.tipo, formato: r.formato, faturaAberta: false, transacoes: r.transacoes };
+}
+
+beforeAll(() => {
+  process.env.DATABASE_URL = urlAppTeste();
+  process.env.DATA_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+});
+
+beforeEach(async () => {
+  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+});
+
+afterAll(async () => {
+  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin.end();
+  await db().end();
+  globalThis.__sobraDb = undefined;
+});
+
+describe("prévia", () => {
+  it("conta novos e para revisar e não grava nada", async () => {
+    const p = await previaImportacao(entrada("nubank-exemplo.csv"));
+    expect(p.resumo).toMatchObject({ existem: 0, aImportar: 15 });
+    // "Pag*Loja do Ze" e "Colchoes/Passagens/Estorno Exemplo" não têm regra
+    expect(p.linhas.filter((l) => l.situacao === "revisar")).toHaveLength(4);
+    expect(p.resumo.totalNovosCentavos).toBe(232023); // compras novas (sem o estorno e o pagamento)
+    const [{ n }] = await admin`select (select count(*) from transacoes) + (select count(*) from importacoes) + (select count(*) from regras) as n`;
+    expect(Number(n)).toBe(0);
+  });
+});
+
+describe("importar", () => {
+  it("importar a mesma fatura 2x não duplica nada", async () => {
+    const e = entrada("nubank-exemplo.csv", "Nubank_2026-11-06.csv");
+    expect(await importar(e)).toMatchObject({ inseridas: 15, existiam: 0 });
+
+    const p = await previaImportacao(e);
+    expect(p.resumo).toMatchObject({ novos: 0, revisar: 0, existem: 15, aImportar: 0 });
+    expect(await importar(e)).toMatchObject({ inseridas: 0, existiam: 15 });
+
+    const [{ n }] = await admin`select count(*)::int as n from transacoes`;
+    expect(n).toBe(15);
+  });
+
+  it("a soma salva bate com a soma do arquivo", async () => {
+    await importar(entrada("nubank-exemplo.csv"));
+    const lista = await listarTransacoes({ mes: "2026-10" });
+    expect(resumirFiltro(lista).totalGastosCentavos).toBe(232023); // só compras
+    const liquido = lista.filter((t) => !t.ignorarNoTotal).reduce((s, t) => s + t.valorCentavos, 0);
+    expect(liquido).toBe(-228523);
+  });
+
+  it("período sobreposto: só entram as linhas que faltavam", async () => {
+    const e = entrada("nubank-exemplo.csv");
+    await importar({ ...e, transacoes: e.transacoes.slice(0, 10) });
+    expect(await importar(e)).toMatchObject({ inseridas: 5, existiam: 10 });
+  });
+
+  it("extrato da conta em CSV e depois em OFX: as mesmas transações não entram de novo", async () => {
+    expect((await importar(entrada("nubank-conta-exemplo.csv"))).inseridas).toBe(5);
+    expect((await importar(entrada("nubank-exemplo.ofx"))).inseridas).toBe(0);
+  });
+
+  it("categoriza por regras, cria as regras iniciais e grava tudo cifrado", async () => {
+    await importar(entrada("nubank-exemplo.csv"));
+    const lista = await listarTransacoes({ mes: "2026-10" });
+    const cat = (d: string) => lista.find((t) => t.descricaoOriginal === d)?.categoriaNome;
+    expect(cat("iFood - NuPay")).toBe("Delivery");
+    expect(cat("99food *Bar Exemplo")).toBe("Delivery");
+    expect(cat("Uber *Trip")).toBe("Transporte");
+    expect(cat("Netflix.com")).toBe("Assinaturas");
+    expect(cat("Fiap")).toBe("Educação");
+    expect(cat("Supermercado Extra")).toBe("Mercado");
+    expect(cat("Pag*Loja do Ze")).toBeNull();
+    expect(lista.find((t) => t.descricaoOriginal === "Pag*Loja do Ze")?.precisaRevisao).toBe(true);
+
+    const [{ n }] = await admin`select count(*)::int as n from regras`;
+    expect(n).toBeGreaterThan(20);
+
+    const bruto = JSON.stringify(await admin`select * from transacoes`) + JSON.stringify(await admin`select * from regras`) +
+      JSON.stringify(await admin`select * from importacoes`);
+    for (const proibido of ["iFood", "IFOOD", "Netflix", "7890", "Nubank_", "nubank-exemplo"]) {
+      expect(bruto, proibido).not.toContain(proibido);
+    }
+  });
+
+  it("pagamento da fatura é salvo mas fica fora dos totais", async () => {
+    await importar(entrada("nubank-exemplo.csv"));
+    const lista = await listarTransacoes({ mes: "2026-10" });
+    const pag = lista.find((t) => t.descricaoOriginal === "Pagamento recebido");
+    expect(pag).toMatchObject({ ignorarNoTotal: true, categoriaId: null, precisaRevisao: false });
+    expect(resumirFiltro(lista).quantidadeGastos).toBe(13);
+  });
+});
+
+describe("lista de gastos", () => {
+  beforeEach(async () => {
+    await importar(entrada("nubank-exemplo.csv"));
+  });
+
+  it("filtra por mês, categoria, sem categoria e busca", async () => {
+    expect(await mesesComDados()).toEqual(["2026-10"]);
+    expect(await listarTransacoes({ mes: "2026-11" })).toEqual([]);
+
+    const [delivery] = await admin<{ id: number }[]>`select id from categorias where nome = 'Delivery'`;
+    const d = await listarTransacoes({ mes: "2026-10", categoria: delivery.id });
+    expect(d.map((t) => t.descricaoOriginal).sort()).toEqual(["99food *Bar Exemplo", "iFood - NuPay"]);
+
+    const sem = await listarTransacoes({ mes: "2026-10", categoria: "sem" });
+    expect(sem.every((t) => t.categoriaId === null && !t.ignorarNoTotal)).toBe(true);
+
+    expect((await listarTransacoes({ mes: "2026-10", busca: "uber" })).length).toBe(2);
+    expect((await listarTransacoes({ mes: "2026-10", busca: "  Netflix " })).length).toBe(1);
+    expect(await listarTransacoes({ mes: "2026-10", busca: "não existe" })).toEqual([]);
+  });
+
+  it("resumo: total, por categoria e maior gasto", async () => {
+    const r = resumirFiltro(await listarTransacoes({ mes: "2026-10" }));
+    expect(r.totalGastosCentavos).toBe(232023);
+    expect(r.maiorGasto).toEqual({ descricao: "Fiap", centavos: 123456 });
+    expect(r.porCategoria[0]).toMatchObject({ nome: "Educação", centavos: 123456 });
+    expect(r.porCategoria.reduce((s, c) => s + c.centavos, 0)).toBe(232023);
+  });
+
+  it("lançar na mão e excluir", async () => {
+    const { id } = await criarTransacao({ data: "2026-10-20", descricao: "Feira de domingo", valorCentavos: -4250, categoriaId: null, contaId: 2 });
+    const lista = await listarTransacoes({ mes: "2026-10", busca: "feira" });
+    expect(lista).toHaveLength(1);
+    expect(lista[0]).toMatchObject({ origem: "manual", valorCentavos: -4250, contaNome: "Nubank conta" });
+
+    expect(await excluirTransacao(id)).toBe(true);
+    expect(await excluirTransacao(id)).toBe(false);
+    expect(await listarTransacoes({ mes: "2026-10", busca: "feira" })).toEqual([]);
+  });
+});

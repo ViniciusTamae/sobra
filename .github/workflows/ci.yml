@@ -23,8 +23,8 @@ jobs:
 
       - run: npm ci
 
-      - name: Tipos, lint e unitários
-        run: npm run check
+      - name: Tipos, lint e unitários (com cobertura mínima em lib/parse)
+        run: npm run typecheck && npm run lint && npm run test:cov
 
       - name: Supabase local (banco + auth + Mailpit)
         run: npx supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor

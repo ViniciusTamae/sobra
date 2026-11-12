@@ -26,4 +26,4 @@ Build de produção em Docker, para conferir antes do deploy: `npm run docker:pr
 
 ## Testes
 
-`npm run check` (tipos, lint e unitários) · `npm run test:int` · `npm run test:e2e` · `npm run ci` (tudo). Node 24 (`nvm use`).
+`npm run check` (tipos, lint e unitários) · `npm run test:cov` (com cobertura) · `npm run test:int` · `npm run test:e2e` · `npm run ci` (tudo). Node 24 (`nvm use`). Os testes usam um banco separado (`sobra_teste`) e nunca mexem nos seus dados locais.

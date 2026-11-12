@@ -1,0 +1,182 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { Transacao } from "@/lib/transacoes";
+import { dataCurta, diaComSemana, reais, valor } from "@/lib/format";
+import { CategoryDot } from "@/components/CategoryDot";
+import { Dialogo } from "./Dialogo";
+
+function sinal(t: Transacao) {
+  return t.valorCentavos > 0 ? "+" : "";
+}
+
+function NomeCategoria({ t }: { t: Transacao }) {
+  if (t.ignorarNoTotal) return <span className="text-apagado">Pagamento da fatura</span>;
+  if (!t.categoriaNome) return <span className="font-semibold">Sem categoria</span>;
+  return <>{t.categoriaNome}</>;
+}
+
+function cor(t: Transacao) {
+  return t.ignorarNoTotal ? "var(--rule)" : t.categoriaCor;
+}
+
+/** Lista por dia (celular) e tabela (computador). Tocar num gasto abre os detalhes, com Excluir. */
+export function ListaDeGastos({ transacoes }: { transacoes: Transacao[] }) {
+  const router = useRouter();
+  const [aberta, setAberta] = useState<Transacao | null>(null);
+  const [confirmar, setConfirmar] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  function abrir(t: Transacao) {
+    setAberta(t);
+    setConfirmar(false);
+    setErro(null);
+  }
+
+  async function excluir() {
+    if (!aberta) return;
+    setExcluindo(true);
+    const res = await fetch(`/api/transacoes/${aberta.id}`, { method: "DELETE" });
+    setExcluindo(false);
+    if (res.status === 401) return router.push("/entrar?next=/gastos");
+    if (!res.ok && res.status !== 404) return setErro("Não deu para excluir. Tente de novo.");
+    setAberta(null);
+    router.refresh();
+  }
+
+  if (transacoes.length === 0) {
+    return <p className="py-10 text-center text-apagado">Nenhum gasto aqui.</p>;
+  }
+
+  const porDia = new Map<string, Transacao[]>();
+  for (const t of transacoes) porDia.set(t.data, [...(porDia.get(t.data) ?? []), t]);
+
+  return (
+    <>
+      {/* Celular: agrupado por dia */}
+      <div className="min-[1000px]:hidden">
+        {[...porDia.entries()].map(([dia, lista]) => {
+          const totalDia = lista.filter((t) => t.valorCentavos < 0 && !t.ignorarNoTotal).reduce((s, t) => s - t.valorCentavos, 0);
+          return (
+            <section key={dia} aria-label={diaComSemana(dia)} className="mt-6 first:mt-2">
+              <div className="flex justify-between border-b-[1.5px] border-texto pb-2 text-[14px] font-extrabold tracking-[0.08em]">
+                <h3>{diaComSemana(dia)}</h3>
+                {totalDia > 0 && <span className="valor">{reais(totalDia)}</span>}
+              </div>
+              <ul>
+                {lista.map((t) => (
+                  <li key={t.id} className={`border-b border-linha ${!t.categoriaId && !t.ignorarNoTotal ? "bg-revisar -mx-5 px-5" : ""}`}>
+                    <button type="button" onClick={() => abrir(t)} className="flex w-full items-center gap-4 py-4 text-left">
+                      <CategoryDot cor={cor(t)} tamanho={14} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[16px] font-semibold uppercase">{t.descricaoOriginal}</span>
+                        <span className="block text-[14px] text-apagado">
+                          <NomeCategoria t={t} />
+                        </span>
+                      </span>
+                      <span className={`valor text-[17px] font-bold ${t.valorCentavos > 0 ? "text-positivo" : ""} ${t.ignorarNoTotal ? "text-apagado" : ""}`}>
+                        {sinal(t)}
+                        {valor(t.valorCentavos)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+
+      {/* Computador: tabela */}
+      <table className="hidden w-full text-[14px] min-[1000px]:table">
+        <thead>
+          <tr className="border-b-[1.5px] border-texto text-left text-[12px] tracking-[0.08em]">
+            <th className="py-2 pr-3 font-extrabold">DATA</th>
+            <th className="py-2 pr-3 font-extrabold">DESCRIÇÃO</th>
+            <th className="py-2 pr-3 font-extrabold">CATEGORIA</th>
+            <th className="py-2 pr-3 font-extrabold">CONTA</th>
+            <th className="py-2 text-right font-extrabold whitespace-nowrap">VALOR (R$)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {transacoes.map((t) => (
+            <tr
+              key={t.id}
+              onClick={() => abrir(t)}
+              className={`cursor-pointer border-b border-linha hover:bg-campo ${!t.categoriaId && !t.ignorarNoTotal ? "bg-revisar" : ""}`}
+            >
+              <td className="valor py-3 pr-3 text-apagado">{dataCurta(t.data)}</td>
+              <td className="max-w-[280px] py-3 pr-3">
+                <button type="button" onClick={(e) => (e.stopPropagation(), abrir(t))} className="block w-full truncate text-left uppercase">
+                  {t.descricaoOriginal}
+                </button>
+              </td>
+              <td className="py-3 pr-3 whitespace-nowrap">
+                <span className="inline-flex items-center gap-2">
+                  <CategoryDot cor={cor(t)} />
+                  <NomeCategoria t={t} />
+                </span>
+              </td>
+              <td className="py-3 pr-3 text-apagado">{t.contaTipo === "cartao" ? "Cartão" : t.contaNome === "Dinheiro" ? "Dinheiro" : "Conta"}</td>
+              <td className={`valor py-3 text-right font-bold ${t.valorCentavos > 0 ? "text-positivo" : ""} ${t.ignorarNoTotal ? "text-apagado" : ""}`}>
+                {sinal(t)}
+                {valor(t.valorCentavos)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <Dialogo aberto={aberta !== null} aoFechar={() => setAberta(null)} titulo="Detalhes do gasto">
+        {aberta && (
+          <div>
+            <p className="text-[17px] font-bold uppercase [overflow-wrap:anywhere]">{aberta.descricaoOriginal}</p>
+            <p className={`num-grande mt-3 text-[44px] ${aberta.valorCentavos > 0 ? "text-positivo" : ""}`}>
+              {sinal(aberta)}
+              {reais(aberta.valorCentavos)}
+            </p>
+            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
+              <dt className="text-apagado">Data</dt>
+              <dd>{diaComSemana(aberta.data).toLowerCase()}</dd>
+              <dt className="text-apagado">Categoria</dt>
+              <dd className="flex items-center gap-2">
+                <CategoryDot cor={cor(aberta)} />
+                <NomeCategoria t={aberta} />
+              </dd>
+              <dt className="text-apagado">Conta</dt>
+              <dd>{aberta.contaNome}</dd>
+              <dt className="text-apagado">Origem</dt>
+              <dd>{aberta.origem === "manual" ? "Lançado na mão" : "Importado do extrato"}</dd>
+            </dl>
+            {aberta.ignorarNoTotal && (
+              <p className="mt-4 text-[14px] text-apagado">Pagamento da fatura: fica guardado, mas não conta nos totais (os gastos já estão na fatura).</p>
+            )}
+
+            {erro && <p role="alert" className="mt-4 text-[14px] font-semibold text-estouro">{erro}</p>}
+            <div className="mt-6 flex gap-3">
+              {!confirmar ? (
+                <button type="button" onClick={() => setConfirmar(true)} className="min-h-12 flex-1 rounded-campo border-[1.5px] border-estouro font-bold text-estouro">
+                  Excluir
+                </button>
+              ) : (
+                <>
+                  <button type="button" onClick={() => void excluir()} disabled={excluindo} className="min-h-12 flex-1 rounded-campo bg-estouro font-bold text-white disabled:opacity-60">
+                    {excluindo ? "Excluindo…" : "Excluir de vez"}
+                  </button>
+                  <button type="button" onClick={() => setConfirmar(false)} className="min-h-12 px-4 font-semibold text-apagado">
+                    Manter
+                  </button>
+                </>
+              )}
+            </div>
+            {confirmar && aberta.origem !== "manual" && (
+              <p className="mt-3 text-[13px] text-apagado">Se importar este extrato de novo, o gasto volta.</p>
+            )}
+          </div>
+        )}
+      </Dialogo>
+    </>
+  );
+}

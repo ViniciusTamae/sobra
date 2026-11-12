@@ -21,7 +21,8 @@ insert into categorias (nome, cor, tipo, ordem) values
 
 insert into contas (nome, tipo) values
   ('Nubank cartão', 'cartao'),
-  ('Nubank conta',  'conta');
+  ('Nubank conta',  'conta'),
+  ('Dinheiro',      'conta');   -- gastos em espécie lançados com "+ Gasto"
 
 -- Os valores são cifrados, então quem grava é o app (meses_reserva = 6 e reserva = 0 na primeira
 -- leitura, Parte 3): o SQL não tem a chave de criptografia.

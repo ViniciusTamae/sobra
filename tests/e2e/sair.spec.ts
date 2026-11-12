@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { EMAIL_TESTE } from "../../playwright.config";
+import { EMAIL_TESTE } from "./constantes";
 import { entrar } from "./helpers";
 
 test("Sair em Ajustes encerra a sessão", async ({ page }) => {

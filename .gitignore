@@ -8,6 +8,8 @@ playwright-report/
 test-results/
 # extratos reais nunca entram no repo
 *.ofx
+# fixtures fictícias podem entrar
+!tests/fixtures/*.ofx
 dados/
 *.tsbuildinfo
 next-env.d.ts
