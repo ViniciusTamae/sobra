@@ -5,6 +5,7 @@ import { useState } from "react";
 import { paraCentavos } from "@/lib/parse/normalize";
 import { nomeMes, reaisInteiros, valor } from "@/lib/format";
 import { SugerirOrcamentos } from "./SugerirOrcamentos";
+import { ExcluirCategoria } from "./ExcluirCategoria";
 import { Dialogo } from "@/components/gastos/Dialogo";
 
 export type LinhaCategoria = {
@@ -14,6 +15,7 @@ export type LinhaCategoria = {
   tipo: "fixo" | "variavel" | "receita";
   orcamentoCentavos: number | null;
   gastoMesCentavos: number;
+  quantidadeGastos: number;
 };
 
 const ROTULO_TIPO = { fixo: "fixo", variavel: "variável", receita: "receita" } as const;
@@ -227,6 +229,33 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
             <button type="submit" disabled={salvando} className="min-h-[52px] rounded-campo bg-cta text-[17px] font-extrabold text-cta-texto disabled:opacity-60">
               {salvando ? "Salvando…" : "Salvar"}
             </button>
+            {atual && (
+              <ExcluirCategoria
+                key={atual.id}
+                categoria={atual.nome}
+                quantidade={atual.quantidadeGastos}
+                protegida={atual.nome === "Investimentos/Reserva"}
+                outras={categorias.filter((c) => c.id !== atual.id).map(({ id, nome }) => ({ id, nome }))}
+                aoExcluir={async (moverPara) => {
+                  const res = await fetch(`/api/categorias/${atual.id}`, {
+                    method: "DELETE",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ moverPara }),
+                  }).catch(() => null);
+                  if (res?.status === 401) {
+                    router.push("/entrar?next=/ajustes");
+                    return null;
+                  }
+                  if (!res?.ok) {
+                    const j = (await res?.json().catch(() => ({}))) as { erro?: string } | undefined;
+                    return j?.erro ? `${j.erro[0].toUpperCase()}${j.erro.slice(1)}.` : "Não deu para excluir. Tente de novo.";
+                  }
+                  setEdicao(null);
+                  router.refresh();
+                  return null;
+                }}
+              />
+            )}
           </form>
         )}
       </Dialogo>

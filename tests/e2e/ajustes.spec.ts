@@ -232,3 +232,38 @@ test("ajustes: categorias fixas aparecem primeiro; trocar para fixo sobe a categ
   await expect(page.getByRole("button", { name: "Transporte: fixo. Trocar para variável" }).filter({ visible: true })).toBeVisible();
   await expect.poll(async () => ordem(await tipos())).toMatch(/^F+V+$/);
 });
+
+test("ajustes: excluir categoria criada, movendo os lançamentos para outra; Investimentos/Reserva não pode", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  // Cria a categoria e coloca o Netflix nela (pela API, como a tela faz)
+  const { id } = await (await page.request.post("/api/categorias", { data: { nome: "Teste Streaming", tipo: "variavel" } })).json();
+  await page.goto("/importar");
+  await page.getByLabel("Arquivo do extrato").setInputFiles(fixture("nubank-exemplo.csv"));
+  await page.getByRole("button", { name: /^Importar \d+ gastos?$/ }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  const netflix = (await (await page.request.get("/api/transacoes?mes=2026-10&busca=netflix")).json()).transacoes[0];
+  expect((await page.request.patch(`/api/transacoes/${netflix.id}`, { data: { categoriaId: id } })).ok()).toBe(true);
+
+  await page.goto("/ajustes");
+  await page.getByRole("button", { name: "Teste Streaming", exact: true }).filter({ visible: true }).click();
+  const dialogo = page.getByRole("dialog", { name: "Editar Teste Streaming" });
+  await dialogo.getByRole("button", { name: "Excluir categoria" }).click();
+  const grupo = dialogo.getByRole("group", { name: "Excluir Teste Streaming" });
+  await expect(grupo).toContainText("1 lançamento usa esta categoria");
+  await grupo.getByLabel("Mover os lançamentos para").selectOption({ label: "Mover para Lazer" });
+  await grupo.getByRole("button", { name: "Excluir de vez" }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(page.getByRole("button", { name: "Teste Streaming", exact: true })).toHaveCount(0);
+  const depois = (await (await page.request.get("/api/transacoes?mes=2026-10&busca=netflix")).json()).transacoes[0];
+  expect(depois.categoriaNome).toBe("Lazer");
+
+  // Protegida
+  await page.getByRole("button", { name: "Investimentos/Reserva", exact: true }).filter({ visible: true }).click();
+  const prot = page.getByRole("dialog", { name: "Editar Investimentos/Reserva" });
+  await expect(prot.getByText(/não pode ser excluída/)).toBeVisible();
+  await expect(prot.getByRole("button", { name: "Excluir categoria" })).toHaveCount(0);
+});
+
+test("API de excluir categoria exige sessão", async ({ request }) => {
+  expect((await request.delete("/api/categorias/1", { data: { moverPara: null } })).status()).toBe(401);
+});

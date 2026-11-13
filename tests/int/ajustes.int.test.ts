@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { urlAdminTeste, urlAppTeste } from "../helpers/supabase-local";
 import { lerExtrato } from "@/lib/parse";
 import { importar, type EntradaImportacao } from "@/lib/importar";
-import { alterarCategoria, CorRepetida, criarCategoria, listarCategoriasCompletas, NomeRepetido } from "@/lib/categorias";
+import { alterarCategoria, CategoriaProtegida, CorRepetida, criarCategoria, DestinoInvalido, excluirCategoria, listarCategoriasCompletas, NomeRepetido } from "@/lib/categorias";
 import { excluirRegra, listarRegras } from "@/lib/regras";
 import { listarTransacoes, PadraoInvalido, todasAsTransacoes, trocarCategoria } from "@/lib/transacoes";
 import { resumoParaTela } from "@/lib/resumo";
@@ -174,5 +174,44 @@ describe("histórico e exportação", () => {
     expect(linhas).toHaveLength(16); // cabeçalho + 15
     expect(csv).toContain("31/10/2026;2026-10;iFood - NuPay;Delivery;Nubank cartão;-78,90;regra;sim");
     expect(csv).toContain(";Pagamento recebido;Sem categoria;Nubank cartão;3120,45;regra;não");
+  });
+});
+
+describe("excluir categoria", () => {
+  async function preparar() {
+    await importar(entrada("nubank-exemplo.csv"));
+    const { id } = await criarCategoria({ nome: "Teste Excluir", tipo: "variavel" });
+    const netflix = (await listarTransacoes({ mes: "2026-10" })).find((t) => t.descricaoOriginal === "Netflix.com")!;
+    await trocarCategoria(netflix.id, { categoriaId: id, criarRegra: { padrao: "NETFLIX" } });
+    await admin`update transacoes set alternativas_ia = ${[id, 2]} where id = (select min(id) from transacoes)`;
+    return { id, netflixId: netflix.id };
+  }
+
+  it("move os lançamentos e as regras para a categoria escolhida e limpa as alternativas da IA", async () => {
+    const { id, netflixId } = await preparar();
+    const lazer = await idCategoria("Lazer");
+    expect((await listarCategoriasCompletas()).find((c) => c.id === id)?.quantidadeGastos).toBe(1);
+
+    expect(await excluirCategoria(id, lazer)).toEqual({ encontrada: true, movidos: 1 });
+    expect((await listarTransacoes({ mes: "2026-10" })).find((t) => t.id === netflixId)).toMatchObject({ categoriaNome: "Lazer" });
+    expect((await listarRegras()).find((r) => r.padrao === "NETFLIX")?.categoriaNome).toBe("Lazer");
+    expect((await admin`select count(*)::int as n from transacoes where ${id} = any(alternativas_ia)`)[0].n).toBe(0);
+    expect((await listarCategoriasCompletas()).some((c) => c.id === id)).toBe(false);
+  });
+
+  it("sem destino: lançamentos ficam sem categoria (Para revisar) e as regras dela são apagadas", async () => {
+    const { id, netflixId } = await preparar();
+    await excluirCategoria(id, null);
+    expect((await listarTransacoes({ mes: "2026-10" })).find((t) => t.id === netflixId)?.categoriaId).toBeNull();
+    expect((await listarRegras()).some((r) => r.padrao === "NETFLIX")).toBe(false);
+  });
+
+  it("Investimentos/Reserva é protegida; destino igual à própria ou inexistente é recusado; id inexistente não acha", async () => {
+    await expect(excluirCategoria(await idCategoria("Investimentos/Reserva"), null)).rejects.toBeInstanceOf(CategoriaProtegida);
+    const { id } = await criarCategoria({ nome: "Teste Destino", tipo: "variavel" });
+    await expect(excluirCategoria(id, id)).rejects.toBeInstanceOf(DestinoInvalido);
+    await expect(excluirCategoria(id, 999999)).rejects.toBeInstanceOf(DestinoInvalido);
+    expect((await listarCategoriasCompletas()).some((c) => c.id === id)).toBe(true); // nada mudou
+    expect(await excluirCategoria(999999, null)).toEqual({ encontrada: false, movidos: 0 });
   });
 });
