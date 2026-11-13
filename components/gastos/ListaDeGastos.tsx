@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Transacao } from "@/lib/transacoes";
 import { ehMovimentoInvestimento } from "@/lib/parse/normalize";
 import { descricaoCurta } from "@/lib/padrao";
-import { dataCurta, diaComSemana, reais, valor } from "@/lib/format";
+import { dataCurta, diaComSemana, nomeMes, reais, valor } from "@/lib/format";
 import { CategoryDot } from "@/components/CategoryDot";
 import { Dialogo } from "./Dialogo";
 import { TrocarCategoria, type OpcaoCategoria } from "./TrocarCategoria";
@@ -63,6 +63,33 @@ export function ListaDeGastos({
     if (!res.ok && res.status !== 404) return setErro("Não deu para excluir. Tente de novo.");
     setAberta(null);
     router.refresh();
+  }
+
+  /** Bloco "Excluir" (renderizado em lugares diferentes no celular e no computador). */
+  function blocoExcluir() {
+    if (!aberta) return null;
+    return (
+      <>
+        {erro && <p role="alert" className="mt-4 text-[14px] font-semibold text-estouro">{erro}</p>}
+        <div className="mt-6 flex gap-3">
+          {!confirmar ? (
+            <button type="button" onClick={() => setConfirmar(true)} className="min-h-12 flex-1 rounded-campo border-[1.5px] border-estouro font-bold text-estouro">
+              Excluir
+            </button>
+          ) : (
+            <>
+              <button type="button" onClick={() => void excluir()} disabled={excluindo} className="min-h-12 flex-1 rounded-campo bg-estouro font-bold text-white disabled:opacity-60">
+                {excluindo ? "Excluindo…" : "Excluir de vez"}
+              </button>
+              <button type="button" onClick={() => setConfirmar(false)} className="min-h-12 px-4 font-semibold text-apagado">
+                Manter
+              </button>
+            </>
+          )}
+        </div>
+        {confirmar && aberta.origem !== "manual" && <p className="mt-3 text-[13px] text-apagado">Se importar este extrato de novo, o gasto volta.</p>}
+      </>
+    );
   }
 
   if (transacoes.length === 0) {
@@ -163,29 +190,60 @@ export function ListaDeGastos({
         </tbody>
       </table>
 
-      <Dialogo aberto={aberta !== null} aoFechar={() => setAberta(null)} titulo="Detalhes do gasto">
+      <Dialogo aberto={aberta !== null} aoFechar={() => setAberta(null)} titulo="Detalhes do gasto" tamanho="largo">
         {aberta && (
-          <div>
-            <p className="text-[17px] font-bold uppercase [overflow-wrap:anywhere]">{aberta.descricaoOriginal}</p>
-            <p className={`num-grande mt-3 text-[44px] ${aberta.valorCentavos > 0 ? "text-positivo" : ""}`}>
-              {sinal(aberta)}
-              {reais(aberta.valorCentavos)}
-            </p>
-            <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
-              <dt className="text-apagado">Data</dt>
-              <dd>{diaComSemana(aberta.data).toLowerCase()}</dd>
-              <dt className="text-apagado">Categoria</dt>
-              <dd className="flex items-center gap-2">
-                <CategoryDot cor={cor(aberta)} />
-                <NomeCategoria t={aberta} />
-              </dd>
-              <dt className="text-apagado">Conta</dt>
-              <dd>{aberta.contaNome}</dd>
-              <dt className="text-apagado">Origem</dt>
-              <dd>{aberta.origem === "manual" ? "Lançado na mão" : "Importado do extrato"}</dd>
-            </dl>
+          <div className="min-[900px]:grid min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] min-[900px]:gap-10">
+            {/* Esquerda: o gasto */}
+            <div className="min-w-0">
+              <p className="text-[17px] font-bold uppercase [overflow-wrap:anywhere] min-[900px]:text-[18px]">{aberta.descricaoOriginal}</p>
+              <p className={`num-grande mt-3 text-[44px] min-[900px]:text-[56px] ${aberta.valorCentavos > 0 ? "text-positivo" : ""}`}>
+                {sinal(aberta)}
+                {reais(aberta.valorCentavos)}
+              </p>
+              <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-[15px]">
+                <dt className="text-apagado">Data</dt>
+                <dd>{diaComSemana(aberta.data).toLowerCase()}</dd>
+                {aberta.mes !== aberta.data.slice(0, 7) && (
+                  <>
+                    <dt className="text-apagado">Conta em</dt>
+                    <dd>{nomeMes(aberta.mes, true)} (vencimento da fatura)</dd>
+                  </>
+                )}
+                <dt className="text-apagado">Categoria</dt>
+                <dd className="flex min-w-0 items-center gap-2">
+                  <CategoryDot cor={cor(aberta)} />
+                  <span className="min-w-0">
+                    <NomeCategoria t={aberta} />
+                  </span>
+                </dd>
+                <dt className="text-apagado">Conta</dt>
+                <dd>{aberta.contaNome}</dd>
+                <dt className="text-apagado">Origem</dt>
+                <dd>
+                  {aberta.origem === "manual"
+                    ? "Lançado na mão"
+                    : aberta.origem === "ia"
+                      ? "Importado · categoria pela IA"
+                      : "Importado do extrato"}
+                </dd>
+              </dl>
+              {aberta.ignorarNoTotal && (
+                <p className="mt-4 text-[14px] text-apagado">
+                  {ehMovimentoInvestimento(aberta.descricaoOriginal)
+                    ? "Movimento de investimento: o dinheiro só foi entre a sua conta e o investimento. Fica guardado, mas não é gasto nem renda."
+                    : "Pagamento da fatura: fica guardado, mas não conta nos totais (os gastos já estão na fatura)."}
+                </p>
+              )}
+
+              {/* Excluir: no computador fica embaixo dos dados; no celular, no fim */}
+              <div className="hidden min-[900px]:block">
+                {blocoExcluir()}
+              </div>
+            </div>
+
+            {/* Direita: categoria (com "Perguntar à IA") */}
             {!aberta.ignorarNoTotal && (
-              <div className="mt-5 border-t border-linha pt-5">
+              <div className="mt-5 min-w-0 border-t border-linha pt-5 min-[900px]:mt-0 min-[900px]:border-t-0 min-[900px]:border-l min-[900px]:pt-0 min-[900px]:pl-10">
                 <TrocarCategoria
                   key={aberta.id}
                   transacaoId={aberta.id}
@@ -201,34 +259,10 @@ export function ListaDeGastos({
                 />
               </div>
             )}
-            {aberta.ignorarNoTotal && (
-              <p className="mt-4 text-[14px] text-apagado">
-                {ehMovimentoInvestimento(aberta.descricaoOriginal)
-                  ? "Movimento de investimento: o dinheiro só foi entre a sua conta e o investimento. Fica guardado, mas não é gasto nem renda."
-                  : "Pagamento da fatura: fica guardado, mas não conta nos totais (os gastos já estão na fatura)."}
-              </p>
-            )}
 
-            {erro && <p role="alert" className="mt-4 text-[14px] font-semibold text-estouro">{erro}</p>}
-            <div className="mt-6 flex gap-3">
-              {!confirmar ? (
-                <button type="button" onClick={() => setConfirmar(true)} className="min-h-12 flex-1 rounded-campo border-[1.5px] border-estouro font-bold text-estouro">
-                  Excluir
-                </button>
-              ) : (
-                <>
-                  <button type="button" onClick={() => void excluir()} disabled={excluindo} className="min-h-12 flex-1 rounded-campo bg-estouro font-bold text-white disabled:opacity-60">
-                    {excluindo ? "Excluindo…" : "Excluir de vez"}
-                  </button>
-                  <button type="button" onClick={() => setConfirmar(false)} className="min-h-12 px-4 font-semibold text-apagado">
-                    Manter
-                  </button>
-                </>
-              )}
+            <div className="min-[900px]:hidden">
+              {blocoExcluir()}
             </div>
-            {confirmar && aberta.origem !== "manual" && (
-              <p className="mt-3 text-[13px] text-apagado">Se importar este extrato de novo, o gasto volta.</p>
-            )}
           </div>
         )}
       </Dialogo>

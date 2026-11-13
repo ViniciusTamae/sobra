@@ -101,7 +101,7 @@ export function ParaRevisar({
       </ul>
       {pendentes.length > 6 && <p className="mt-2 text-[13px] text-apagado">e mais {pendentes.length - 6} no filtro &quot;Sem categoria&quot;.</p>}
 
-      <Dialogo aberto={aberta !== null} aoFechar={() => setAberta(null)} titulo="Escolher categoria">
+      <Dialogo aberto={aberta !== null} aoFechar={() => setAberta(null)} titulo="Escolher categoria" tamanho="largo">
         {aberta && (
           <>
             <p className="mb-4 text-[15px] font-bold uppercase [overflow-wrap:anywhere]">
