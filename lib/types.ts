@@ -147,6 +147,28 @@ export type Database = {
         };
         Relationships: [];
       };
+      fixos: {
+        Row: {
+          criado_em: string;
+          id: number;
+          padrao_cifrado: string;
+          padrao_hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          criado_em?: string;
+          id?: number;
+          padrao_cifrado: string;
+          padrao_hash: string;
+        };
+        Update: {
+          criado_em?: string;
+          id?: number;
+          padrao_cifrado?: string;
+          padrao_hash?: string;
+        };
+        Relationships: [];
+      };
       importacoes: {
         Row: {
           arquivo_cifrado: string;

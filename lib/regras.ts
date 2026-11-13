@@ -29,6 +29,11 @@ export const REGRAS_INICIAIS: ReadonlyArray<readonly [string, string]> = [
   ["SIMPLES NACIONAL", "Impostos PJ"], ["DAS SIMPLES", "Impostos PJ"],
 ];
 
+/** A descrição (normalizada) contém o padrão como palavra inteira? */
+export function contemPadrao(descricaoNormalizada: string, padrao: string): boolean {
+  return regex(padrao).test(descricaoNormalizada);
+}
+
 function regex(padrao: string) {
   const esc = padrao.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(^|[^A-Z0-9])${esc}($|[^A-Z0-9])`);

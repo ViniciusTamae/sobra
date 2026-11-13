@@ -26,7 +26,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin`update configuracoes set valor_cifrado = null`;
   await admin`delete from categorias where nome like 'Teste%'`;
   await admin`update categorias set orcamento_cifrado = null`;
@@ -35,7 +35,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin`delete from categorias where nome like 'Teste%'`;
   await admin`update categorias set orcamento_cifrado = null`;
   await admin.end();

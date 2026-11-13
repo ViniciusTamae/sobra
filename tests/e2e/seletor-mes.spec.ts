@@ -8,7 +8,7 @@ import { urlAdminTeste } from "../helpers/supabase-local";
 
 test.beforeEach(async () => {
   const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin.end();
 });
 

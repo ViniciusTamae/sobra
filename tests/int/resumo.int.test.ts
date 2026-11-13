@@ -23,12 +23,12 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin`update configuracoes set valor_cifrado = null`;
 });
 
 afterAll(async () => {
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin`update configuracoes set valor_cifrado = null`;
   await admin.end();
   await db().end();

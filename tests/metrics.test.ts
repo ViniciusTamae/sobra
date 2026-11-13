@@ -309,3 +309,31 @@ describe("mês de referência (cartão conta no mês do vencimento da fatura)", 
     expect(r.totaisMesAnterior).toBeNull();
   });
 });
+
+describe("gasto marcado como fixo", () => {
+  const celular = (data: string, reais: number, cat: keyof typeof CAT | null) => ({ ...t(data, "Operadora Exemplo", reais, "conta", cat), marcadoFixo: true });
+
+  it("conta no fixo mesmo em categoria variável ou sem categoria", () => {
+    const ts = [
+      t("2026-10-02", "Aluguel", -1450, "conta", "moradia"),
+      t("2026-10-03", "Mercado", -300, "cartao", "mercado"),
+      celular("2026-10-05", -59.9, "compras"),
+      celular("2026-10-06", -10, null),
+    ];
+    expect(fixoVsVariavel(ts, "2026-10")).toEqual({ fixoCentavos: 145000 + 5990 + 1000, variavelCentavos: 30000, semCategoriaCentavos: 0 });
+  });
+
+  it("estorno abate o próprio grupo: estorno do fixo não mexe no variável da mesma categoria", () => {
+    const ts = [
+      t("2026-10-03", "Loja", -200, "cartao", "compras"),
+      { ...t("2026-10-05", "Operadora Exemplo", -100, "cartao", "compras"), marcadoFixo: true },
+      { ...t("2026-10-06", "Operadora Exemplo", 30, "cartao", "compras"), marcadoFixo: true },
+    ];
+    expect(fixoVsVariavel(ts, "2026-10")).toEqual({ fixoCentavos: 7000, variavelCentavos: 20000, semCategoriaCentavos: 0 });
+  });
+
+  it("entra na meta da reserva (meses × fixo médio)", () => {
+    const ts = [t("2026-10-02", "Aluguel", -1000, "conta", "moradia"), celular("2026-10-05", -100, "compras")];
+    expect(reserva(ts, "2026-10", 6, 0)).toMatchObject({ fixoMedioCentavos: 110000, metaCentavos: 660000 });
+  });
+});

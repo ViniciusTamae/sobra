@@ -9,7 +9,7 @@ const fixture = (nome: string) => path.resolve("tests/fixtures", nome);
 
 test.beforeEach(async () => {
   const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin`update configuracoes set valor_cifrado = null`;
   await admin.end();
 });

@@ -17,7 +17,7 @@ const TEMPO_DADOS = { timeout: 15_000 };
 
 test.beforeEach(async () => {
   const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin`delete from categorias where nome like 'Teste%'`;
   // Categoria com o nome mais longo permitido (40 caracteres)
   await admin`insert into categorias (nome, cor, tipo, ordem) values ('Teste Categoria Com Nome Bem Comprido Xyz', '#17A2B8', 'variavel', 50)`;

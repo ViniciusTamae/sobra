@@ -14,7 +14,29 @@ function sinal(t: Transacao) {
   return t.valorCentavos > 0 ? "+" : "";
 }
 
+/** Conta no custo fixo (categoria fixa ou marcado como fixo)? Só para gastos. */
+function contaComoFixo(t: Transacao) {
+  return !t.ignorarNoTotal && t.valorCentavos < 0 && (t.marcadoFixo || t.categoriaTipo === "fixo");
+}
+
+function SeloFixo() {
+  return (
+    <span className="ml-1.5 inline-block rounded-[3px] border border-texto px-1 align-[1px] text-[10px] leading-[14px] font-extrabold tracking-[0.06em] text-texto">
+      FIXO
+    </span>
+  );
+}
+
 function NomeCategoria({ t, convite = false }: { t: Transacao; convite?: boolean }) {
+  return (
+    <>
+      <NomeCategoriaTexto t={t} convite={convite} />
+      {contaComoFixo(t) && <SeloFixo />}
+    </>
+  );
+}
+
+function NomeCategoriaTexto({ t, convite = false }: { t: Transacao; convite?: boolean }) {
   if (t.ignorarNoTotal) {
     if (ehMovimentoInvestimento(t.descricaoOriginal)) return <span className="text-apagado">{t.categoriaNome ?? "Investimento"} · fora do total</span>;
     return <span className="text-apagado">Pagamento da fatura</span>;
@@ -46,6 +68,7 @@ export function ListaDeGastos({
   const [excluindo, setExcluindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [salvandoFixo, setSalvandoFixo] = useState(false);
 
   function abrir(t: Transacao) {
     setAviso(null);
@@ -63,6 +86,69 @@ export function ListaDeGastos({
     if (!res.ok && res.status !== 404) return setErro("Não deu para excluir. Tente de novo.");
     setAberta(null);
     router.refresh();
+  }
+
+  async function alternarFixo() {
+    if (!aberta) return;
+    const antes = aberta;
+    const novo = !aberta.marcadoFixo;
+    setAberta({ ...aberta, marcadoFixo: novo }); // muda na hora; volta se der erro
+    setSalvandoFixo(true);
+    setErro(null);
+    const res = await fetch(`/api/transacoes/${aberta.id}/fixo`, { method: novo ? "PUT" : "DELETE" }).catch(() => null);
+    setSalvandoFixo(false);
+    if (res?.status === 401) return router.push("/entrar?next=/gastos");
+    if (!res?.ok) {
+      setAberta(antes);
+      return setErro("Não deu para mudar agora. Tente de novo.");
+    }
+    setAviso(
+      novo
+        ? `${descricaoCurta(aberta.descricaoOriginal)} agora é gasto fixo, junto com os iguais (inclusive os próximos meses).`
+        : `${descricaoCurta(aberta.descricaoOriginal)} deixou de ser gasto fixo.`,
+    );
+    router.refresh();
+  }
+
+  /** Interruptor "Gasto fixo": marca este gasto e os iguais. Categoria fixa já conta como fixo. */
+  function blocoFixo() {
+    if (!aberta || aberta.ignorarNoTotal || aberta.valorCentavos >= 0) return null;
+    const pelaCategoria = aberta.categoriaTipo === "fixo";
+    const ligado = pelaCategoria || aberta.marcadoFixo;
+    return (
+      <div className="mt-5 rounded-campo border border-linha p-4">
+        <label className={`flex items-center justify-between gap-4 ${pelaCategoria ? "" : "cursor-pointer"}`}>
+          <span className="min-w-0">
+            <span className="block text-[15px] font-bold">Gasto fixo</span>
+            <span className="block text-[13px] text-apagado">
+              {pelaCategoria
+                ? `Já conta como fixo: a categoria ${aberta.categoriaNome} é fixa (mude em Ajustes).`
+                : ligado
+                  ? "Conta de todo mês: entra no custo fixo e na meta da reserva. Vale para os iguais."
+                  : "Ligue para contas de todo mês (celular, internet, aluguel). Vale para este e os iguais."}
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={ligado}
+            disabled={pelaCategoria}
+            aria-busy={salvandoFixo}
+            onChange={() => !salvandoFixo && void alternarFixo()}
+            aria-label="Gasto fixo"
+            className="peer sr-only"
+          />
+          <span
+            aria-hidden="true"
+            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-texto ${
+              ligado ? "bg-texto" : "bg-linha"
+            } ${pelaCategoria || salvandoFixo ? "opacity-50" : ""}`}
+          >
+            <span className={`absolute top-1 size-5 rounded-full bg-fundo transition-transform ${ligado ? "translate-x-6" : "translate-x-1"}`} />
+          </span>
+        </label>
+      </div>
+    );
   }
 
   /** Bloco "Excluir" (renderizado em lugares diferentes no celular e no computador). */
@@ -234,6 +320,8 @@ export function ListaDeGastos({
                     : "Pagamento da fatura: fica guardado, mas não conta nos totais (os gastos já estão na fatura)."}
                 </p>
               )}
+
+              {blocoFixo()}
 
               {/* Excluir: no computador fica embaixo dos dados; no celular, no fim */}
               <div className="hidden min-[900px]:block">

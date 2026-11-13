@@ -21,11 +21,11 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
 });
 
 afterAll(async () => {
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin.end();
   await db().end();
   globalThis.__sobraDb = undefined;

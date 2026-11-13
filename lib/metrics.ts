@@ -21,6 +21,8 @@ export type TransacaoMetrica = {
   categoriaCor: string | null;
   categoriaTipo: "fixo" | "variavel" | "receita" | null;
   ignorarNoTotal: boolean;
+  /** Marcado como fixo pela descrição ("Gasto fixo" nos detalhes), mesmo em categoria variável. */
+  marcadoFixo?: boolean;
 };
 
 export type FatiaCategoria = {
@@ -94,12 +96,29 @@ export function legenda(fatias: FatiaCategoria[], max = 5): FatiaCategoria[] {
   return [...topo, { categoriaId: outrosCat?.categoriaId ?? null, nome: "Outros", cor: outrosCat?.cor ?? COR_OUTROS, tipo: null, centavos: resto }];
 }
 
+/** Conta como custo fixo: categoria fixa ou gasto marcado como fixo. */
+export const ehFixo = (t: Pick<TransacaoMetrica, "categoriaTipo" | "marcadoFixo">) => t.categoriaTipo === "fixo" || t.marcadoFixo === true;
+
+/**
+ * Fixo × variável × sem categoria. Agrupa por categoria e por "é fixo" (estorno abate o próprio grupo),
+ * então um gasto marcado como fixo conta no fixo mesmo numa categoria variável.
+ */
 export function fixoVsVariavel(ts: TransacaoMetrica[], mes: string) {
+  const grupos = new Map<string, { fixo: boolean; semCategoria: boolean; centavos: number }>();
+  for (const t of doMes(ts, mes)) {
+    if (!ehGasto(t) && !ehEstorno(t)) continue;
+    const fixo = ehFixo(t);
+    const chave = `${t.categoriaId}|${fixo}`;
+    const g = grupos.get(chave) ?? { fixo, semCategoria: t.categoriaId === null, centavos: 0 };
+    g.centavos -= t.valorCentavos;
+    grupos.set(chave, g);
+  }
   const r = { fixoCentavos: 0, variavelCentavos: 0, semCategoriaCentavos: 0 };
-  for (const f of gastosPorCategoria(ts, mes)) {
-    if (f.tipo === "fixo") r.fixoCentavos += f.centavos;
-    else if (f.categoriaId === null) r.semCategoriaCentavos += f.centavos;
-    else r.variavelCentavos += f.centavos;
+  for (const g of grupos.values()) {
+    if (g.centavos <= 0) continue;
+    if (g.fixo) r.fixoCentavos += g.centavos;
+    else if (g.semCategoria) r.semCategoriaCentavos += g.centavos;
+    else r.variavelCentavos += g.centavos;
   }
   return r;
 }

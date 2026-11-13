@@ -37,7 +37,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  await admin`truncate transacoes, importacoes, regras, analises restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos, analises restart identity cascade`;
   process.env.CLOUDFLARE_ACCOUNT_ID = "conta";
   process.env.CLOUDFLARE_AI_TOKEN = "token";
 });
@@ -45,7 +45,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 afterAll(async () => {
-  await admin`truncate transacoes, importacoes, regras, analises restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos, analises restart identity cascade`;
   await admin.end();
   await db().end();
   globalThis.__sobraDb = undefined;

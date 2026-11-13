@@ -7,6 +7,8 @@ import { Categorias } from "@/components/ajustes/Categorias";
 import { Importacoes } from "@/components/ajustes/Importacoes";
 import { MetaReserva } from "@/components/ajustes/MetaReserva";
 import { Regras } from "@/components/ajustes/Regras";
+import { GastosFixos } from "@/components/ajustes/GastosFixos";
+import { listarFixos } from "@/lib/fixos";
 import { createClient } from "@/lib/supabase/server";
 import { CORES, listarCategoriasCompletas } from "@/lib/categorias";
 import { lerConfiguracoes } from "@/lib/configuracoes";
@@ -34,12 +36,13 @@ async function Conteudo() {
   await connection();
   const meses = await mesesComDados();
   const mes = meses[0] ?? hojeSP().slice(0, 7);
-  const [categorias, resumo, cfg, regras, importacoes] = await Promise.all([
+  const [categorias, resumo, cfg, regras, importacoes, fixos] = await Promise.all([
     listarCategoriasCompletas(),
     resumoParaTela(mes),
     lerConfiguracoes(),
     listarRegras(),
     ultimasImportacoes(1000),
+    listarFixos(),
   ]);
   const gasto = new Map(resumo.porCategoria.map((f) => [f.categoriaId, f.centavos]));
   const linhas = categorias.map((c) => ({ ...c, gastoMesCentavos: gasto.get(c.id) ?? 0 }));
@@ -64,6 +67,7 @@ async function Conteudo() {
         </div>
         <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-2">
           <Regras regras={regras} />
+          <GastosFixos fixos={fixos} />
         </div>
         <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-4">
           <Outros importacoes={importacoes} />

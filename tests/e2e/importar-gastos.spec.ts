@@ -10,7 +10,7 @@ const fixture = (nome: string) => path.resolve("tests/fixtures", nome);
 // Cada teste começa com o banco de testes sem transações (nunca o banco do app).
 test.beforeEach(async () => {
   const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
-  await admin`truncate transacoes, importacoes, regras restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin.end();
 });
 

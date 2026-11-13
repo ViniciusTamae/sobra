@@ -8,7 +8,7 @@ import { PORTA_IA } from "../../playwright.config";
 
 test.beforeEach(async () => {
   const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
-  await admin`truncate transacoes, importacoes, regras, analises restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos, analises restart identity cascade`;
   await admin.end();
 });
 

@@ -2,10 +2,17 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { cifrar, cifrarCentavos, decifrar, decifrarCentavos, hmac } from "@/lib/crypto";
+import {
+  cifrar,
+  cifrarCentavos,
+  decifrar,
+  decifrarCentavos,
+  hmac,
+} from "@/lib/crypto";
 import { normalizarDescricao } from "@/lib/parse/normalize";
 import { normalizarPadrao } from "@/lib/padrao";
 import { categorizarPorRegras, salvarRegra } from "@/lib/regras";
+import { listarFixos, marcadoComoFixo } from "@/lib/fixos";
 import type postgres from "postgres";
 
 export type Transacao = {
@@ -29,15 +36,27 @@ export type Transacao = {
   /** Palpite da IA: confiança (0–1) e até 2 categorias alternativas. */
   confiancaIA: number | null;
   alternativasIA: number[];
+  /** Marcado como fixo pela descrição (lib/fixos.ts). Conta como fixo também se a categoria for fixa. */
+  marcadoFixo: boolean;
 };
 
-export type Categoria = { id: number; nome: string; cor: string; tipo: "fixo" | "variavel" | "receita" };
+export type Categoria = {
+  id: number;
+  nome: string;
+  cor: string;
+  tipo: "fixo" | "variavel" | "receita";
+};
 export type Conta = { id: number; nome: string; tipo: "cartao" | "conta" };
 
 export type ResumoFiltro = {
   quantidadeGastos: number;
   totalGastosCentavos: number; // positivo: quanto saiu
-  porCategoria: { categoriaId: number | null; nome: string; cor: string; centavos: number }[];
+  porCategoria: {
+    categoriaId: number | null;
+    nome: string;
+    cor: string;
+    centavos: number;
+  }[];
   maiorGasto: { descricao: string; centavos: number } | null;
 };
 
@@ -50,7 +69,9 @@ const CTX = {
 
 export const filtroTransacoes = z.object({
   mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-  categoria: z.union([z.literal("sem"), z.coerce.number().int().positive()]).optional(),
+  categoria: z
+    .union([z.literal("sem"), z.coerce.number().int().positive()])
+    .optional(),
   busca: z.string().trim().max(100).optional(),
 });
 export type FiltroTransacoes = z.infer<typeof filtroTransacoes>;
@@ -58,14 +79,20 @@ export type FiltroTransacoes = z.infer<typeof filtroTransacoes>;
 export const novaTransacao = z.object({
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   descricao: z.string().trim().min(1).max(200),
-  valorCentavos: z.number().int().refine((v) => v !== 0, "Valor não pode ser zero").pipe(z.number().min(-1_000_000_000).max(1_000_000_000)),
+  valorCentavos: z
+    .number()
+    .int()
+    .refine((v) => v !== 0, "Valor não pode ser zero")
+    .pipe(z.number().min(-1_000_000_000).max(1_000_000_000)),
   categoriaId: z.number().int().positive().nullable(),
   contaId: z.number().int().positive(),
 });
 export type NovaTransacao = z.infer<typeof novaTransacao>;
 
 export async function listarCategorias(): Promise<Categoria[]> {
-  return db()<Categoria[]>`select id, nome, cor, tipo from categorias order by ordem, nome`;
+  return db()<
+    Categoria[]
+  >`select id, nome, cor, tipo from categorias order by ordem, nome`;
 }
 
 export async function listarContas(): Promise<Conta[]> {
@@ -80,12 +107,18 @@ export async function mesesComDados(): Promise<string[]> {
 }
 
 /** Transações do mês (de referência), decifradas no servidor. Busca e filtro rodam aqui (o banco só vê texto cifrado). */
-export async function listarTransacoes(f: FiltroTransacoes): Promise<Transacao[]> {
+export async function listarTransacoes(
+  f: FiltroTransacoes,
+): Promise<Transacao[]> {
   return aplicarFiltro(await listarMeses(f.mes, f.mes), f);
 }
 
 /** Meses de referência de `mesInicio` a `mesFim` (AAAA-MM), decifradas. */
-export async function listarMeses(mesInicio: string, mesFim: string): Promise<Transacao[]> {
+export async function listarMeses(
+  mesInicio: string,
+  mesFim: string,
+): Promise<Transacao[]> {
+  const fixos = await listarFixos();
   const linhas = await db()<
     {
       id: number;
@@ -118,41 +151,63 @@ export async function listarMeses(mesInicio: string, mesFim: string): Promise<Tr
      where t.mes_referencia between ${mesInicio} and ${mesFim}
      order by t.data desc, t.id desc`;
 
-  return linhas.map((l) => ({
-    id: l.id,
-    data: l.data,
-    mes: l.mes_referencia,
-    descricaoOriginal: decifrar(l.descricao_original_cifrada, CTX.descricaoOriginal),
-    descricao: decifrar(l.descricao_cifrada, CTX.descricao),
-    valorCentavos: decifrarCentavos(l.valor_cifrado, CTX.valor),
-    contaId: l.conta_id,
-    contaNome: l.conta_nome,
-    contaTipo: l.conta_tipo,
-    categoriaId: l.categoria_id,
-    categoriaNome: l.categoria_nome,
-    categoriaCor: l.categoria_cor,
-    categoriaTipo: l.categoria_tipo,
-    precisaRevisao: l.precisa_revisao,
-    ignorarNoTotal: l.ignorar_no_total,
-    origem: l.origem_categoria,
-    confiancaIA: l.confianca_ia,
-    alternativasIA: l.alternativas_ia ?? [],
-  }));
+  return linhas.map((l) => {
+    const descricao = decifrar(l.descricao_cifrada, CTX.descricao);
+    return {
+      id: l.id,
+      data: l.data,
+      mes: l.mes_referencia,
+      descricaoOriginal: decifrar(
+        l.descricao_original_cifrada,
+        CTX.descricaoOriginal,
+      ),
+      descricao,
+      marcadoFixo: marcadoComoFixo(descricao, fixos),
+      valorCentavos: decifrarCentavos(l.valor_cifrado, CTX.valor),
+      contaId: l.conta_id,
+      contaNome: l.conta_nome,
+      contaTipo: l.conta_tipo,
+      categoriaId: l.categoria_id,
+      categoriaNome: l.categoria_nome,
+      categoriaCor: l.categoria_cor,
+      categoriaTipo: l.categoria_tipo,
+      precisaRevisao: l.precisa_revisao,
+      ignorarNoTotal: l.ignorar_no_total,
+      origem: l.origem_categoria,
+      confiancaIA: l.confianca_ia,
+      alternativasIA: l.alternativas_ia ?? [],
+    };
+  });
 }
 
 /** Filtro por categoria ("sem" = sem categoria) e busca na descrição. Roda no servidor, sobre dados decifrados. */
-export function aplicarFiltro(lista: Transacao[], f: Pick<FiltroTransacoes, "categoria" | "busca">): Transacao[] {
+export function aplicarFiltro(
+  lista: Transacao[],
+  f: Pick<FiltroTransacoes, "categoria" | "busca">,
+): Transacao[] {
   let r = lista;
-  if (f.categoria === "sem") r = r.filter((t) => (t.categoriaId === null || t.precisaRevisao) && !t.ignorarNoTotal);
-  else if (typeof f.categoria === "number") r = r.filter((t) => t.categoriaId === f.categoria);
+  if (f.categoria === "sem")
+    r = r.filter(
+      (t) => (t.categoriaId === null || t.precisaRevisao) && !t.ignorarNoTotal,
+    );
+  else if (typeof f.categoria === "number")
+    r = r.filter((t) => t.categoriaId === f.categoria);
   if (f.busca) {
     const b = normalizarDescricao(f.busca);
-    if (b) r = r.filter((t) => t.descricao.includes(b) || normalizarDescricao(t.descricaoOriginal).includes(b));
+    if (b)
+      r = r.filter(
+        (t) =>
+          t.descricao.includes(b) ||
+          normalizarDescricao(t.descricaoOriginal).includes(b),
+      );
   }
   return r;
 }
 
-const SEM_CATEGORIA = { nome: "Sem categoria", cor: "repeating-linear-gradient(135deg, var(--muted) 0 3px, var(--empty) 3px 6px)" };
+const SEM_CATEGORIA = {
+  nome: "Sem categoria",
+  cor: "repeating-linear-gradient(135deg, var(--muted) 0 3px, var(--empty) 3px 6px)",
+};
 
 /** Totais do que está na tela. Só gastos (valor negativo) que contam no total. */
 export function resumirFiltro(lista: Transacao[]): ResumoFiltro {
@@ -168,17 +223,24 @@ export function resumirFiltro(lista: Transacao[]): ResumoFiltro {
     atual.centavos -= t.valorCentavos;
     porCat.set(t.categoriaId, atual);
   }
-  const maior = gastos.reduce<Transacao | null>((m, t) => (!m || t.valorCentavos < m.valorCentavos ? t : m), null);
+  const maior = gastos.reduce<Transacao | null>(
+    (m, t) => (!m || t.valorCentavos < m.valorCentavos ? t : m),
+    null,
+  );
   return {
     quantidadeGastos: gastos.length,
     totalGastosCentavos: gastos.reduce((s, t) => s - t.valorCentavos, 0),
     porCategoria: [...porCat.values()].sort((a, b) => b.centavos - a.centavos),
-    maiorGasto: maior ? { descricao: maior.descricaoOriginal, centavos: -maior.valorCentavos } : null,
+    maiorGasto: maior
+      ? { descricao: maior.descricaoOriginal, centavos: -maior.valorCentavos }
+      : null,
   };
 }
 
 /** "+ Gasto" lançado na mão. */
-export async function criarTransacao(n: NovaTransacao): Promise<{ id: number }> {
+export async function criarTransacao(
+  n: NovaTransacao,
+): Promise<{ id: number }> {
   const [r] = await db()<{ id: number }[]>`
     insert into transacoes
       (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, categoria_id, origem_categoria, hash, mes_referencia)
@@ -195,10 +257,26 @@ export async function excluirTransacao(id: number): Promise<boolean> {
   return r.count === 1;
 }
 
-export type ImportacaoResumo = { id: number; arquivo: string; criadoEm: string; contaTipo: "cartao" | "conta"; linhasNovas: number };
+export type ImportacaoResumo = {
+  id: number;
+  arquivo: string;
+  criadoEm: string;
+  contaTipo: "cartao" | "conta";
+  linhasNovas: number;
+};
 
-export async function ultimasImportacoes(limite = 5): Promise<ImportacaoResumo[]> {
-  const r = await db()<{ id: number; arquivo_cifrado: string; criado_em: Date; tipo: "cartao" | "conta"; linhas_novas: number }[]>`
+export async function ultimasImportacoes(
+  limite = 5,
+): Promise<ImportacaoResumo[]> {
+  const r = await db()<
+    {
+      id: number;
+      arquivo_cifrado: string;
+      criado_em: Date;
+      tipo: "cartao" | "conta";
+      linhas_novas: number;
+    }[]
+  >`
     select i.id, i.arquivo_cifrado, i.criado_em, c.tipo, i.linhas_novas
       from importacoes i join contas c on c.id = i.conta_id
      order by i.criado_em desc limit ${limite}`;
@@ -243,7 +321,12 @@ export async function trocarCategoria(
         select id, descricao_cifrada from transacoes where (categoria_id is null or precisa_revisao) and not ignorar_no_total`;
       const regra = [{ id: regraId, padrao, categoriaId: t.categoriaId }];
       for (const p of pendentes) {
-        if (categorizarPorRegras(decifrar(p.descricao_cifrada, CTX.descricao), regra) !== null) {
+        if (
+          categorizarPorRegras(
+            decifrar(p.descricao_cifrada, CTX.descricao),
+            regra,
+          ) !== null
+        ) {
           await sql`update transacoes set categoria_id = ${t.categoriaId}, origem_categoria = 'regra', precisa_revisao = false, alternativas_ia = null where id = ${p.id}`;
           aplicadaEm++;
         }

@@ -77,7 +77,7 @@ data,descricao,valor,conta,categoria,origem_categoria
 
 **Categorias iniciais:** Moradia, Ajuda ao tio, Alimentação (mercado), Alimentação (delivery/restaurante), Transporte, Carro, Assinaturas, Saúde, Educação (FIAP), Lazer, Compras, Impostos PJ, Investimentos/Reserva, Receita PJ, Outros.
 
-**Fixo vs. variável** é o campo mais importante: é ele que alimenta a meta de reserva (6 meses de custo fixo).
+**Fixo vs. variável** é o campo mais importante: é ele que alimenta a meta de reserva (6 meses de custo fixo). Além da categoria, um gasto pode ser marcado como **fixo** nos detalhes ("Gasto fixo"), ex.: conta de celular numa categoria variável. A marca vale para o gasto e os iguais (pela descrição, também nos próximos meses) e aparece em Ajustes → Gastos fixos.
 
 ## Pipeline
 
@@ -644,6 +644,7 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Fora dos totais (ignorar_no_total): pagamento de fatura e movimentos de investimento (Aplicação/Resgate RDB, caixinha) — lib/parse/normalize.ts ehMovimentoInvestimento. Reimportar corrige linhas antigas sem tirar a categoria escolhida.
 - Aba Gastos tem 3 visões (lib/visoes.ts): gastos (só saídas; filtro cartão/conta), entradas, extrato da conta. Reserva automática: guardado = ponto de partida + aplicações − resgates depois da data dele (lib/configuracoes.ts).
 - IA (Parte 4): lib/ai.ts (Workers AI), lib/privacidade.ts (o que pode sair: nunca Pix para pessoas), lib/categorize.ts, lib/dica.ts (números conferidos contra o resumo). Testes nunca chamam IA real: e2e usa tests/e2e/ia-falsa.mjs.
+- Gasto fixo: categoria fixa OU marcado pela descrição (lib/fixos.ts, tabela fixos, padrão cifrado; conferido na leitura, vale para os iguais e os próximos). Entra no fixo vs. variável e na meta da reserva (metrics.ehFixo).
 - Cada categoria tem cor única (índice categorias_cor_unica); paleta em lib/cores.ts, igual à migration 0004.
 - Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
 - Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.
