@@ -15,7 +15,6 @@ export function FiltrosGastos({ chips, categoria: categoriaUrl, busca }: { chips
   const params = useSearchParams();
   const [texto, setTexto] = useState(busca ?? "");
   const [, startTransition] = useTransition();
-  const primeiro = useRef(true);
   const paramsAtuais = useRef(params.toString());
   useEffect(() => {
     paramsAtuais.current = params.toString();
@@ -46,11 +45,15 @@ export function FiltrosGastos({ chips, categoria: categoriaUrl, busca }: { chips
   }, [params, pathname]);
 
   useEffect(() => {
-    if (primeiro.current) {
-      primeiro.current = false;
-      return;
-    }
-    const t = setTimeout(() => ir((p) => (texto.trim() ? p.set("busca", texto.trim()) : p.delete("busca"))), 300);
+    // Só mexe na URL se a busca digitada for diferente da que já está nela. (Antes: "pular a primeira
+    // execução" — falhava quando o React roda o efeito duas vezes, e a atualização atrasada desfazia
+    // um clique em outro filtro feito logo depois de abrir a página.)
+    const desejada = texto.trim();
+    const t = setTimeout(() => {
+      const atual = new URLSearchParams(alvoPendente?.pathname === pathname ? alvoPendente.qs : paramsAtuais.current).get("busca") ?? "";
+      if (desejada === atual) return;
+      ir((p) => (desejada ? p.set("busca", desejada) : p.delete("busca")));
+    }, 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [texto]);

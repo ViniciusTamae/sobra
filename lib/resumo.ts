@@ -8,7 +8,14 @@ import { listarMeses } from "@/lib/transacoes";
 const HISTORICO_MESES = 6;
 
 export type PontoHistorico = { mes: string; sobrouCentavos: number; temDados: boolean };
-export type ResumoTela = ResumoMes & { provisorio: boolean; mesesReserva: number; historico: PontoHistorico[] };
+export type ResumoTela = ResumoMes & {
+  provisorio: boolean;
+  mesesReserva: number;
+  historico: PontoHistorico[];
+  /** Reserva automática: data do ponto de partida e quanto aplicações/resgates mudaram desde então. */
+  reservaBaseData: string | null;
+  movimentoReservaCentavos: number;
+};
 
 /**
  * O mês é provisório quando a importação de cartão mais recente que cobre o mês veio de uma fatura aberta.
@@ -43,5 +50,12 @@ export async function resumoParaTela(mes: string): Promise<ResumoTela> {
     sobrouCentavos: totaisDoMes(transacoes, m).sobrouCentavos,
     temDados: transacoes.some((t) => t.mes === m),
   }));
-  return { ...resumoDoMes(transacoes, mes, cfg), provisorio, mesesReserva: cfg.mesesReserva, historico };
+  return {
+    ...resumoDoMes(transacoes, mes, cfg),
+    provisorio,
+    mesesReserva: cfg.mesesReserva,
+    historico,
+    reservaBaseData: cfg.reservaBaseData,
+    movimentoReservaCentavos: cfg.movimentoReservaCentavos,
+  };
 }

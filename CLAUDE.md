@@ -44,6 +44,7 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Fatura do Nubank: valor entre aspas no formato BR ("1.234,56", "- 3.120,45"); compra vem positiva e vira gasto negativo; "Pagamento recebido" = ignorar_no_total.
 - Métricas (lib/metrics.ts): entrou = positivos da CONTA; estorno no cartão abate gasto; ignorar_no_total fora de tudo. Mês = transacoes.mes_referencia (cartão: mês do vencimento da fatura), nunca o mês de transacoes.data. Migrations novas sempre em arquivo novo (0002, 0003…): o banco local tem dados reais.
 - Fora dos totais (ignorar_no_total): pagamento de fatura e movimentos de investimento (Aplicação/Resgate RDB, caixinha) — lib/parse/normalize.ts ehMovimentoInvestimento. Reimportar corrige linhas antigas sem tirar a categoria escolhida.
+- Aba Gastos tem 3 visões (lib/visoes.ts): gastos (só saídas; filtro cartão/conta), entradas, extrato da conta. Reserva automática: guardado = ponto de partida + aplicações − resgates depois da data dele (lib/configuracoes.ts).
 - Cada categoria tem cor única (índice categorias_cor_unica); paleta em lib/cores.ts, igual à migration 0004.
 - Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
 - Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.

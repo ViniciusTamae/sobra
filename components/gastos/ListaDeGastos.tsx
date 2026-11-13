@@ -28,7 +28,7 @@ function cor(t: Transacao) {
 }
 
 /** Lista por dia (celular) e tabela (computador). Tocar num gasto abre os detalhes: categoria e Excluir. */
-export function ListaDeGastos({ transacoes, categorias }: { transacoes: Transacao[]; categorias: OpcaoCategoria[] }) {
+export function ListaDeGastos({ transacoes, categorias, vazio = "Nenhum gasto aqui." }: { transacoes: Transacao[]; categorias: OpcaoCategoria[]; vazio?: string }) {
   const router = useRouter();
   const [aberta, setAberta] = useState<Transacao | null>(null);
   const [confirmar, setConfirmar] = useState(false);
@@ -55,7 +55,7 @@ export function ListaDeGastos({ transacoes, categorias }: { transacoes: Transaca
   }
 
   if (transacoes.length === 0) {
-    return <p className="py-10 text-center text-apagado">Nenhum gasto aqui.</p>;
+    return <p className="py-10 text-center text-apagado">{vazio}</p>;
   }
 
   const porDia = new Map<string, Transacao[]>();

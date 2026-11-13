@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { paraCentavos } from "@/lib/parse/normalize";
-import { reaisInteiros, valor } from "@/lib/format";
+import { dataCurta, reais, reaisInteiros, valor } from "@/lib/format";
 import { Dialogo } from "@/components/gastos/Dialogo";
 
 async function patch(corpo: object) {
@@ -16,11 +16,15 @@ export function MetaReserva({
   fixoMedioCentavos,
   meses,
   guardadoCentavos,
+  baseData = null,
+  movimento = 0,
 }: {
   metaCentavos: number;
   fixoMedioCentavos: number;
   meses: number;
   guardadoCentavos: number;
+  baseData?: string | null;
+  movimento?: number;
 }) {
   const router = useRouter();
   const [pendente, startTransition] = useTransition();
@@ -83,18 +87,24 @@ export function MetaReserva({
       <div className="mt-4 flex items-center justify-between border-t border-revisar-linha pt-4 text-[14px]">
         <span>
           Guardado: <strong className="valor">{reaisInteiros(guardadoCentavos)}</strong>
+          <span className="block text-[12px] text-apagado">
+            {movimento !== 0
+              ? `${movimento > 0 ? "+" : "−"} ${reais(movimento)} ${baseData ? `desde ${dataCurta(baseData)}` : "pelos extratos"} (aplicações − resgates)`
+              : "atualiza sozinho com aplicações e resgates"}
+          </span>
         </span>
         <button type="button" onClick={() => setEditando(true)} className="min-h-11 px-2 font-bold underline underline-offset-4">
           Editar
         </button>
       </div>
 
-      <Dialogo aberto={editando} aoFechar={() => setEditando(false)} titulo="Quanto você já tem guardado">
+      <Dialogo aberto={editando} aoFechar={() => setEditando(false)} titulo="Quanto você tem guardado hoje">
         {editando && (
           <form action={salvarGuardado} className="flex flex-col gap-4" noValidate>
             <label htmlFor="guardado" className="sr-only">Valor guardado (R$)</label>
             <input id="guardado" name="valor" inputMode="decimal" autoFocus defaultValue={guardadoCentavos ? valor(guardadoCentavos) : ""} placeholder="0,00"
               className="valor min-h-12 w-full rounded-campo border border-linha bg-campo px-4 text-[20px] font-bold focus:border-texto focus:outline-none" />
+            <p className="text-[13px] text-apagado">Daqui para frente, cada Aplicação do extrato soma e cada Resgate subtrai sozinho.</p>
             {erro && <p role="alert" className="text-[14px] font-semibold text-estouro">{erro}</p>}
             <button type="submit" className="min-h-[52px] rounded-campo bg-cta text-[17px] font-extrabold text-cta-texto">Salvar</button>
           </form>

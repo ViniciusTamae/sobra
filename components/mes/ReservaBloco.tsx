@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Reserva } from "@/lib/metrics";
 import { paraCentavos } from "@/lib/parse/normalize";
-import { reaisInteiros, valor } from "@/lib/format";
+import { dataCurta, reais, reaisInteiros, valor } from "@/lib/format";
 import { Dialogo } from "@/components/gastos/Dialogo";
 
 function texto(r: Reserva) {
@@ -17,7 +17,28 @@ function texto(r: Reserva) {
 }
 
 /** Reserva de emergência em 10 blocos (cada um = 10% da meta). Tocar abre a edição do valor guardado. */
-export function ReservaBloco({ reserva, mesesReserva }: { reserva: Reserva; mesesReserva: number }) {
+/** "− R$ 10,00 desde 12/11 (aplicações − resgates)": quanto a reserva mudou desde o ponto de partida. */
+function TextoMovimento({ baseData, movimento }: { baseData: string | null; movimento: number }) {
+  if (movimento === 0) return null;
+  const quando = baseData ? `desde ${dataCurta(baseData)}` : "pelos extratos";
+  return (
+    <span className="mt-1 block text-[13px] text-apagado">
+      {movimento > 0 ? "+" : "−"} {reais(movimento)} {quando} (aplicações − resgates)
+    </span>
+  );
+}
+
+export function ReservaBloco({
+  reserva,
+  mesesReserva,
+  baseData = null,
+  movimento = 0,
+}: {
+  reserva: Reserva;
+  mesesReserva: number;
+  baseData?: string | null;
+  movimento?: number;
+}) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -68,6 +89,7 @@ export function ReservaBloco({ reserva, mesesReserva }: { reserva: Reserva; mese
             <span className="ml-1 font-semibold text-texto underline underline-offset-2">informar quanto já tenho</span>
           )}
         </span>
+        <TextoMovimento baseData={baseData} movimento={movimento} />
       </button>
 
       <Dialogo aberto={aberto} aoFechar={() => setAberto(false)} titulo="Reserva de emergência">
@@ -79,7 +101,7 @@ export function ReservaBloco({ reserva, mesesReserva }: { reserva: Reserva; mese
             </p>
             <div>
               <label htmlFor="reserva-valor" className="mb-1.5 block text-[14px] font-bold">
-                Quanto você já tem guardado (R$)
+                Quanto você tem guardado hoje (R$)
               </label>
               <input
                 id="reserva-valor"
@@ -91,7 +113,9 @@ export function ReservaBloco({ reserva, mesesReserva }: { reserva: Reserva; mese
                 placeholder="0,00"
                 className="valor min-h-12 w-full rounded-campo border border-linha bg-campo px-4 text-[20px] font-bold focus:border-texto focus:outline-none"
               />
-              <p className="mt-2 text-[13px] text-apagado">Fica guardado cifrado. Os meses da meta mudam em Ajustes.</p>
+              <p className="mt-2 text-[13px] text-apagado">
+                Daqui para frente, cada <strong>Aplicação</strong> do extrato soma e cada <strong>Resgate</strong> subtrai sozinho. Fica guardado cifrado.
+              </p>
             </div>
             {erro && <p role="alert" className="text-[14px] font-semibold text-estouro">{erro}</p>}
             <button type="submit" disabled={salvando} className="min-h-[52px] rounded-campo bg-cta text-[17px] font-extrabold text-cta-texto disabled:opacity-60">

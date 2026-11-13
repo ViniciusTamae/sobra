@@ -28,7 +28,8 @@ insert into contas (nome, tipo) values
 -- leitura, Parte 3): o SQL não tem a chave de criptografia.
 insert into configuracoes (chave) values
   ('meses_reserva'),
-  ('reserva_atual_centavos');
+  ('reserva_atual_centavos'),   -- ponto de partida da reserva (o que você informa)
+  ('reserva_base_data');        -- data do ponto de partida; aplicações/resgates depois dela somam/subtraem
 
 -- emails_autorizados fica vazia de propósito: nenhum e-mail real no repositório.
 -- Local: `npm run docker` pergunta o seu. Produção: docs/DEPLOY.md.

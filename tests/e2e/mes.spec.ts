@@ -60,7 +60,7 @@ test("aba Mês mostra os mesmos números do /api/resumo e a reserva é editável
   await expect(reserva).toContainText("R$ 0 de R$ 16.508");
   await reserva.click();
   const dialogo = page.getByRole("dialog", { name: "Reserva de emergência" });
-  await dialogo.getByLabel("Quanto você já tem guardado (R$)").fill("8.254,08");
+  await dialogo.getByLabel("Quanto você tem guardado hoje (R$)").fill("8.254,08");
   await dialogo.getByRole("button", { name: "Salvar" }).click();
   await expect(dialogo).toBeHidden();
   await expect(reserva).toContainText("50%");

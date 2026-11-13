@@ -55,6 +55,8 @@ async function Conteudo() {
             fixoMedioCentavos={resumo.reserva.fixoMedioCentavos}
             meses={cfg.mesesReserva}
             guardadoCentavos={cfg.reservaAtualCentavos}
+            baseData={cfg.reservaBaseData}
+            movimento={cfg.movimentoReservaCentavos}
           />
         </div>
         <div className="min-w-0 min-[760px]:col-start-1 min-[760px]:row-span-4 min-[760px]:row-start-1">

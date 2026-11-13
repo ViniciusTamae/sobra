@@ -92,7 +92,7 @@ describe("paleta de cores", () => {
 
 describe("descricaoCurta", () => {
   it.each([
-    ["Transferência enviada pelo Pix - Fulano Exemplo da Silva - •••.222.333-•• - PICPAY (0380) Agência: 1 Conta: 1-9", "Pix para Fulano Exemplo da Silva"],
+    ["Transferência enviada pelo Pix - Fulano Exemplo da Silva - •••.222.333-•• - BANCO EXEMPLO (0000) Agência: 1 Conta: 1-9", "Pix para Fulano Exemplo da Silva"],
     ["Transferência recebida pelo Pix - EMPRESA EXEMPLO LTDA - 00.000.000/0001-00 - ITAU", "Pix de EMPRESA EXEMPLO LTDA"],
     ["Transferência Recebida - Beltrano Exemplo - •••.000.111-•• - NU PAGAMENTOS", "Pix de Beltrano Exemplo"],
     ["Compra no débito - MERCEARIA EXEMPLO", "Débito · MERCEARIA EXEMPLO"],

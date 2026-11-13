@@ -110,7 +110,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
 
         {/* Coluna direita (2/5): reserva e dica (Parte 4) */}
         <div className="min-w-0 flex-[2_1_300px] border-t border-linha pt-8 min-[760px]:border-0 min-[760px]:pt-0">
-          <ReservaBloco reserva={r.reserva} mesesReserva={r.mesesReserva} />
+          <ReservaBloco reserva={r.reserva} mesesReserva={r.mesesReserva} baseData={r.reservaBaseData} movimento={r.movimentoReservaCentavos} />
         </div>
       </div>
 
