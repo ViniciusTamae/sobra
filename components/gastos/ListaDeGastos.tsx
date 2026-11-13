@@ -106,19 +106,19 @@ export function ListaDeGastos({ transacoes, categorias, vazio = "Nenhum gasto aq
       {/* table-fixed: as colunas nunca passam da largura da tabela (descrições longas são cortadas com "…") */}
       <table className="hidden w-full table-fixed text-[14px] min-[1000px]:table">
         <colgroup>
-          <col className="w-[56px]" />
+          <col className="w-[72px]" />
           <col />
           <col className="w-[30%]" />
-          <col className="w-[72px]" />
-          <col className="w-[108px]" />
+          <col className="w-[84px]" />
+          <col className="w-[132px]" />
         </colgroup>
         <thead>
           <tr className="border-b-[1.5px] border-texto text-left text-[12px] tracking-[0.08em]">
-            <th className="py-2 pr-3 font-extrabold">DATA</th>
-            <th className="py-2 pr-3 font-extrabold">DESCRIÇÃO</th>
-            <th className="py-2 pr-3 font-extrabold">CATEGORIA</th>
+            <th className="py-2 pr-3 pl-4 font-extrabold">DATA</th>
+            <th className="py-2 pr-4 font-extrabold">DESCRIÇÃO</th>
+            <th className="py-2 pr-4 font-extrabold">CATEGORIA</th>
             <th className="py-2 pr-3 font-extrabold">CONTA</th>
-            <th className="py-2 text-right font-extrabold whitespace-nowrap">VALOR (R$)</th>
+            <th className="py-2 pr-4 text-right font-extrabold whitespace-nowrap">VALOR (R$)</th>
           </tr>
         </thead>
         <tbody>
@@ -128,13 +128,13 @@ export function ListaDeGastos({ transacoes, categorias, vazio = "Nenhum gasto aq
               onClick={() => abrir(t)}
               className={`cursor-pointer border-b border-linha hover:bg-campo ${!t.categoriaId && !t.ignorarNoTotal ? "bg-revisar" : ""}`}
             >
-              <td className="valor py-3 pr-3 text-apagado">{dataCurta(t.data)}</td>
-              <td className="py-3 pr-3" title={t.descricaoOriginal}>
+              <td className="valor py-3.5 pr-3 pl-4 text-apagado">{dataCurta(t.data)}</td>
+              <td className="py-3.5 pr-4" title={t.descricaoOriginal}>
                 <button type="button" onClick={(e) => (e.stopPropagation(), abrir(t))} className="block w-full truncate text-left uppercase">
                   {descricaoCurta(t.descricaoOriginal)}
                 </button>
               </td>
-              <td className="py-3 pr-3">
+              <td className="py-3.5 pr-4">
                 <span className="flex min-w-0 items-center gap-2">
                   <CategoryDot cor={cor(t)} />
                   <span className="min-w-0 truncate">
@@ -142,8 +142,8 @@ export function ListaDeGastos({ transacoes, categorias, vazio = "Nenhum gasto aq
                   </span>
                 </span>
               </td>
-              <td className="truncate py-3 pr-3 text-apagado">{t.contaTipo === "cartao" ? "Cartão" : t.contaNome === "Dinheiro" ? "Dinheiro" : "Conta"}</td>
-              <td className={`valor py-3 text-right font-bold ${t.valorCentavos > 0 ? "text-positivo" : ""} ${t.ignorarNoTotal ? "text-apagado" : ""}`}>
+              <td className="truncate py-3.5 pr-3 text-apagado">{t.contaTipo === "cartao" ? "Cartão" : t.contaNome === "Dinheiro" ? "Dinheiro" : "Conta"}</td>
+              <td className={`valor py-3.5 pr-4 text-right font-bold ${t.valorCentavos > 0 ? "text-positivo" : ""} ${t.ignorarNoTotal ? "text-apagado" : ""}`}>
                 {sinal(t)}
                 {valor(t.valorCentavos)}
               </td>

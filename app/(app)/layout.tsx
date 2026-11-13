@@ -14,7 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <Logo />
           </Link>
         </header>
-        <main className="mx-auto w-full max-w-[1120px] px-5 pt-6 pb-28 min-[760px]:px-10 min-[760px]:pt-10 min-[760px]:pb-16">
+        <main className="mx-auto w-full max-w-[1280px] px-5 pt-6 pb-28 min-[760px]:px-10 min-[760px]:pt-10 min-[760px]:pb-16">
           {children}
         </main>
       </div>

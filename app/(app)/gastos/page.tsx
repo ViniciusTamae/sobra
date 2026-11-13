@@ -209,7 +209,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
         </div>
 
         {/* Computador: painel da visão */}
-        <aside className="hidden min-w-0 flex-[2_1_300px] min-[1000px]:block" aria-label="Resumo do filtro">
+        <aside className="hidden min-w-0 flex-[2_1_300px] min-[1000px]:block min-[1000px]:max-w-[400px]" aria-label="Resumo do filtro">
           {visao === "gastos" && (
             <>
               <p className="text-[14px] text-apagado">Neste filtro · {plural(resumo.quantidadeGastos, "gasto")}{nomeConta}</p>

@@ -387,19 +387,19 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
                 </div>
                 <table className="mt-4 w-full table-fixed text-[14px]">
                   <colgroup>
-                    <col className="w-[52px]" />
+                    <col className="w-[68px]" />
                     <col />
                     <col className="w-[28%]" />
-                    <col className="w-[96px]" />
-                    <col className="w-[104px]" />
+                    <col className="w-[100px]" />
+                    <col className="w-[124px]" />
                   </colgroup>
                   <thead>
                     <tr className="border-b-[1.5px] border-texto text-left text-[12px] font-extrabold tracking-[0.08em]">
-                      <th className="py-2 pr-3 font-extrabold">DATA</th>
+                      <th className="py-2 pr-3 pl-4 font-extrabold">DATA</th>
                       <th className="py-2 pr-3 font-extrabold">DESCRIÇÃO</th>
                       <th className="py-2 pr-3 font-extrabold">CATEGORIA</th>
                       <th className="py-2 pr-3 font-extrabold">SITUAÇÃO</th>
-                      <th className="py-2 text-right font-extrabold whitespace-nowrap">VALOR (R$)</th>
+                      <th className="py-2 pr-4 text-right font-extrabold whitespace-nowrap">VALOR (R$)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -407,7 +407,7 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
                       const c = l.categoriaId ? catPorId.get(l.categoriaId) : undefined;
                       return (
                         <tr key={l.indice} className={`border-b border-linha ${l.situacao === "existe" ? "text-apagado" : ""}`}>
-                          <td className="valor py-3 pr-3 text-apagado">{dataCurta(l.t.data)}</td>
+                          <td className="valor py-3 pr-3 pl-4 text-apagado">{dataCurta(l.t.data)}</td>
                           <td className="truncate py-3 pr-3 uppercase" title={l.t.descricaoOriginal}>{descricaoCurta(l.t.descricaoOriginal)}</td>
                           <td className="py-3 pr-3">
                             <span className="flex min-w-0 items-center gap-2">
@@ -420,7 +420,7 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
                           <td className="py-3 pr-3">
                             <Etiqueta situacao={l.situacao} />
                           </td>
-                          <td className={`valor py-3 text-right font-bold ${l.t.valorCentavos > 0 ? "text-positivo" : ""}`}>
+                          <td className={`valor py-3 pr-4 text-right font-bold ${l.t.valorCentavos > 0 ? "text-positivo" : ""}`}>
                             {l.t.valorCentavos > 0 ? "+" : ""}
                             {valor(l.t.valorCentavos)}
                           </td>
