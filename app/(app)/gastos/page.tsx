@@ -7,6 +7,7 @@ import { FiltrosGastos } from "@/components/gastos/FiltrosGastos";
 import { ListaDeGastos } from "@/components/gastos/ListaDeGastos";
 import { NovoGasto } from "@/components/gastos/NovoGasto";
 import { ParaRevisar } from "@/components/gastos/ParaRevisar";
+import { SecaoRecolhivel } from "@/components/gastos/SecaoRecolhivel";
 import { dataCurta, hojeSP, plural, reais, reaisInteiros } from "@/lib/format";
 import { faturaDoMes, type FaturaDoMes } from "@/lib/resumo";
 import { descricaoCurta } from "@/lib/padrao";
@@ -108,34 +109,6 @@ function periodo(xs: Transacao[]) {
   if (datas.length === 0) return "";
   const [a, b] = [datas[0], datas[datas.length - 1]];
   return a === b ? `em ${dataCurta(a)}` : `de ${dataCurta(a)} a ${dataCurta(b)}`;
-}
-
-/** Bloco da lista (Cartão ou Conta), com título, período e total próprios. */
-function SecaoGastos({
-  id,
-  titulo,
-  detalhe,
-  total,
-  children,
-}: {
-  id: string;
-  titulo: string;
-  detalhe: string;
-  total: number;
-  children: React.ReactNode;
-}) {
-  return (
-    <section aria-labelledby={id} className="mt-8 first:mt-2">
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 rounded-painel bg-campo px-4 py-3">
-        <div className="min-w-0">
-          <h2 id={id} className="text-[17px] font-bold">{titulo}</h2>
-          <p className="text-[13px] text-apagado">{detalhe}</p>
-        </div>
-        <p className="valor text-[17px] font-bold">{reais(total)}</p>
-      </div>
-      {children}
-    </section>
-  );
 }
 
 function detalheCartao(xs: Transacao[], fatura: FaturaDoMes) {
@@ -262,14 +235,14 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
                 </p>
               )}
               {doCartao.length > 0 && (
-                <SecaoGastos id="secao-cartao" titulo="Cartão de crédito" detalhe={detalheCartao(doCartao, fatura)} total={saiu(doCartao)}>
+                <SecaoRecolhivel id="cartao" titulo="Cartão de crédito" detalhe={detalheCartao(doCartao, fatura)} total={saiu(doCartao)}>
                   <ListaDeGastos transacoes={doCartao} categorias={opcoesCategoria} />
-                </SecaoGastos>
+                </SecaoRecolhivel>
               )}
               {daConta.length > 0 && (
-                <SecaoGastos id="secao-conta" titulo="Conta · débito, Pix e dinheiro" detalhe={`movimentos ${periodo(daConta)}`} total={saiu(daConta)}>
+                <SecaoRecolhivel id="conta" titulo="Conta · débito, Pix e dinheiro" detalhe={`movimentos ${periodo(daConta)}`} total={saiu(daConta)}>
                   <ListaDeGastos transacoes={daConta} categorias={opcoesCategoria} />
-                </SecaoGastos>
+                </SecaoRecolhivel>
               )}
               {lista.length === 0 && <ListaDeGastos transacoes={[]} categorias={opcoesCategoria} />}
             </>

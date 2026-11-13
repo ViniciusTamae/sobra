@@ -124,6 +124,19 @@ test("gastos separados em dois blocos: cartão (com a fatura) e conta", async ({
   // Total = cartão + conta
   await expect(page.getByText(isMobile ? "R$ 2.430 saíram" : "R$ 2.430", { exact: !isMobile }).first()).toBeVisible();
 
+  // Abrir e fechar: fechado mostra título e total, esconde a lista; fica lembrado ao recarregar
+  const cabecalhoCartao = cartao.getByRole("button", { name: /Cartão de crédito/ });
+  await expect(cabecalhoCartao).toHaveAttribute("aria-expanded", "true");
+  await cabecalhoCartao.click();
+  await expect(cabecalhoCartao).toHaveAttribute("aria-expanded", "false");
+  await expect(cartao.getByText("iFood - NuPay").filter({ visible: true })).toHaveCount(0);
+  await expect(cartao).toContainText("R$ 2.285,23");
+  await expect(daConta.getByText(/Padaria Exemplo/i).filter({ visible: true }).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Cartão de crédito" }).getByRole("button", { name: /Cartão de crédito/ })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("region", { name: "Cartão de crédito" }).getByRole("button", { name: /Cartão de crédito/ }).click();
+  await expect(page.getByRole("region", { name: "Cartão de crédito" }).getByText("iFood - NuPay").filter({ visible: true }).first()).toBeVisible();
+
   // Filtro Cartão: só o bloco do cartão
   await page.getByRole("navigation", { name: "Conta" }).getByRole("link", { name: "Cartão" }).click();
   await expect(page.getByRole("region", { name: "Cartão de crédito" })).toBeVisible();
