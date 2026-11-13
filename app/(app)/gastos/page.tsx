@@ -7,7 +7,8 @@ import { FiltrosGastos } from "@/components/gastos/FiltrosGastos";
 import { ListaDeGastos } from "@/components/gastos/ListaDeGastos";
 import { NovoGasto } from "@/components/gastos/NovoGasto";
 import { ParaRevisar } from "@/components/gastos/ParaRevisar";
-import { hojeSP, plural, reais, reaisInteiros } from "@/lib/format";
+import { dataCurta, hojeSP, plural, reais, reaisInteiros } from "@/lib/format";
+import { faturaDoMes, type FaturaDoMes } from "@/lib/resumo";
 import { descricaoCurta } from "@/lib/padrao";
 import { filtrarVisao, resumirExtrato, VISOES, type FiltroConta, type Visao } from "@/lib/visoes";
 import {
@@ -99,6 +100,50 @@ function entradasPorCategoria(lista: Transacao[]) {
   return [...m.values()].sort((a, b) => b.centavos - a.centavos);
 }
 
+/** Quanto saiu num grupo: gastos menos estornos (positivo). */
+const saiu = (xs: Transacao[]) => -xs.reduce((s, t) => s + t.valorCentavos, 0);
+
+function periodo(xs: Transacao[]) {
+  const datas = xs.map((t) => t.data).sort();
+  if (datas.length === 0) return "";
+  const [a, b] = [datas[0], datas[datas.length - 1]];
+  return a === b ? `em ${dataCurta(a)}` : `de ${dataCurta(a)} a ${dataCurta(b)}`;
+}
+
+/** Bloco da lista (Cartão ou Conta), com título, período e total próprios. */
+function SecaoGastos({
+  id,
+  titulo,
+  detalhe,
+  total,
+  children,
+}: {
+  id: string;
+  titulo: string;
+  detalhe: string;
+  total: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="mt-8 first:mt-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 rounded-painel bg-campo px-4 py-3">
+        <div className="min-w-0">
+          <h2 id={id} className="text-[17px] font-bold">{titulo}</h2>
+          <p className="text-[13px] text-apagado">{detalhe}</p>
+        </div>
+        <p className="valor text-[17px] font-bold">{reais(total)}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function detalheCartao(xs: Transacao[], fatura: FaturaDoMes) {
+  const compras = `compras ${periodo(xs)}`;
+  if (!fatura) return compras;
+  return `Fatura que vence em ${dataCurta(fatura.vencimento)}${fatura.aberta ? " (ainda aberta)" : ""} · ${compras}`;
+}
+
 function LinhaResumo({ rotulo, centavos, sinal, cor }: { rotulo: string; centavos: number; sinal: "+" | "−"; cor?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-linha py-2.5 text-[15px]">
@@ -122,7 +167,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
   const visao: Visao = VISOES.includes(sp.ver as Visao) ? (sp.ver as Visao) : "gastos";
   const conta: FiltroConta | undefined = visao === "gastos" && (sp.conta === "cartao" || sp.conta === "conta") ? sp.conta : undefined;
 
-  const doMes = await listarTransacoes({ mes });
+  const [doMes, fatura] = await Promise.all([listarTransacoes({ mes }), faturaDoMes(mes)]);
   const daVisao = filtrarVisao(doMes, visao, conta);
   const lista = aplicarFiltro(daVisao, f);
   const opcoesCategoria = categorias.map(({ id, nome, cor }) => ({ id, nome, cor }));
@@ -138,6 +183,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
   if (semCategoria > 0) chips.push({ valor: "sem", nome: "Sem categoria", cor: "" });
 
   const resumo = resumirFiltro(lista);
+  const doCartao = visao === "gastos" ? lista.filter((t) => t.contaTipo === "cartao") : [];
+  const daConta = visao === "gastos" ? lista.filter((t) => t.contaTipo === "conta") : [];
+  const separar = visao === "gastos";
   const maiorCat = resumo.porCategoria[0];
   const pct = maiorCat && resumo.totalGastosCentavos > 0 ? Math.round((maiorCat.centavos / resumo.totalGastosCentavos) * 100) : 0;
   const entradas = entradasPorCategoria(lista);
@@ -149,7 +197,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
     visao === "gastos" ? (
       <>
         <span className="text-apagado">{plural(resumo.quantidadeGastos, "gasto")}{nomeConta}</span>
-        <strong className="valor text-[19px]">{reaisInteiros(resumo.totalGastosCentavos)} saíram</strong>
+        <strong className="valor text-[19px]">{reaisInteiros(saiu(lista))} saíram</strong>
       </>
     ) : visao === "entradas" ? (
       <>
@@ -205,15 +253,43 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
               </Link>
             )}
           </div>
-          <ListaDeGastos transacoes={lista} categorias={opcoesCategoria} vazio={visao === "entradas" ? "Nenhuma entrada aqui." : visao === "extrato" ? "Nenhum movimento da conta neste mês. Importe o extrato da conta." : "Nenhum gasto aqui."} />
+          {separar ? (
+            <>
+              {/* Celular: de onde veio cada parte do total */}
+              {!conta && doCartao.length > 0 && daConta.length > 0 && (
+                <p className="mt-2 text-[14px] text-apagado min-[1000px]:hidden">
+                  cartão {reaisInteiros(saiu(doCartao))} + conta {reaisInteiros(saiu(daConta))}
+                </p>
+              )}
+              {doCartao.length > 0 && (
+                <SecaoGastos id="secao-cartao" titulo="Cartão de crédito" detalhe={detalheCartao(doCartao, fatura)} total={saiu(doCartao)}>
+                  <ListaDeGastos transacoes={doCartao} categorias={opcoesCategoria} />
+                </SecaoGastos>
+              )}
+              {daConta.length > 0 && (
+                <SecaoGastos id="secao-conta" titulo="Conta · débito, Pix e dinheiro" detalhe={`movimentos ${periodo(daConta)}`} total={saiu(daConta)}>
+                  <ListaDeGastos transacoes={daConta} categorias={opcoesCategoria} />
+                </SecaoGastos>
+              )}
+              {lista.length === 0 && <ListaDeGastos transacoes={[]} categorias={opcoesCategoria} />}
+            </>
+          ) : (
+            <ListaDeGastos transacoes={lista} categorias={opcoesCategoria} vazio={visao === "entradas" ? "Nenhuma entrada aqui." : "Nenhum movimento da conta neste mês. Importe o extrato da conta."} />
+          )}
         </div>
 
         {/* Computador: painel da visão */}
         <aside className="hidden min-w-0 flex-[2_1_300px] min-[1000px]:block min-[1000px]:max-w-[400px]" aria-label="Resumo do filtro">
           {visao === "gastos" && (
             <>
-              <p className="text-[14px] text-apagado">Neste filtro · {plural(resumo.quantidadeGastos, "gasto")}{nomeConta}</p>
-              <p className="num-grande mt-2 text-[56px]">{reaisInteiros(resumo.totalGastosCentavos)}</p>
+              <p className="text-[14px] text-apagado">Saíram neste filtro · {plural(resumo.quantidadeGastos, "gasto")}{nomeConta}</p>
+              <p className="num-grande mt-2 text-[56px]">{reaisInteiros(saiu(lista))}</p>
+              {!conta && doCartao.length > 0 && daConta.length > 0 && (
+                <dl className="mt-3 mb-1">
+                  <LinhaResumo rotulo={fatura ? `Cartão · fatura de ${dataCurta(fatura.vencimento)}` : "Cartão de crédito"} centavos={saiu(doCartao)} sinal="−" />
+                  <LinhaResumo rotulo="Conta · débito, Pix e dinheiro" centavos={saiu(daConta)} sinal="−" />
+                </dl>
+              )}
               <div className="mt-4">
                 <SegmentedBar rotulo="Gastos por categoria" partes={resumo.porCategoria.map((c) => ({ chave: String(c.categoriaId), cor: c.cor, valor: c.centavos, nome: c.nome }))} />
               </div>

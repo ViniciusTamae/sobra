@@ -60,7 +60,7 @@ test("gastos: total, filtro, busca, lançar na mão e excluir", async ({ page, i
 
   await page.goto("/gastos?mes=2026-10");
   const lista = isMobile ? page.locator("section[aria-label]") : page.locator("table");
-  await expect(page.getByText(isMobile ? "R$ 2.320 saíram" : "Neste filtro · 13 gastos")).toBeVisible();
+  await expect(page.getByText(isMobile ? "R$ 2.285 saíram" : "Neste filtro · 13 gastos")).toBeVisible();
   await expect(lista.getByText("iFood - NuPay").first()).toBeVisible();
 
   // Filtro por categoria
@@ -94,7 +94,7 @@ test("gastos: total, filtro, busca, lançar na mão e excluir", async ({ page, i
   await dialogo.getByRole("button", { name: "Salvar" }).click();
   await expect(dialogo).toBeHidden();
   await expect(lista.getByText("Feira de domingo")).toBeVisible();
-  await expect(page.getByText(isMobile ? "R$ 2.363 saíram" : "Neste filtro · 14 gastos")).toBeVisible();
+  await expect(page.getByText(isMobile ? "R$ 2.328 saíram" : "Neste filtro · 14 gastos")).toBeVisible();
 
   // Excluir
   await lista.getByText("Feira de domingo").click();

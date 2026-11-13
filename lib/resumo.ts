@@ -59,3 +59,15 @@ export async function resumoParaTela(mes: string): Promise<ResumoTela> {
     movimentoReservaCentavos: cfg.movimentoReservaCentavos,
   };
 }
+
+export type FaturaDoMes = { vencimento: string; aberta: boolean } | null;
+
+/** Fatura do cartão que vence no mês (a importação mais recente com esse vencimento). */
+export async function faturaDoMes(mes: string): Promise<FaturaDoMes> {
+  const [r] = await db()<{ vencimento: string; fatura_aberta: boolean }[]>`
+    select to_char(i.vencimento, 'YYYY-MM-DD') as vencimento, i.fatura_aberta
+      from importacoes i join contas c on c.id = i.conta_id
+     where c.tipo = 'cartao' and i.vencimento is not null and to_char(i.vencimento, 'YYYY-MM') = ${mes}
+     order by i.criado_em desc limit 1`;
+  return r ? { vencimento: r.vencimento, aberta: r.fatura_aberta } : null;
+}

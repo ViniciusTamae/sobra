@@ -91,3 +91,41 @@ test("a reserva se atualiza sozinha com aplicações e resgates depois do ponto 
   await expect(page.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("R$ 9.990");
   await expect(page.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("− R$ 10,00");
 });
+
+test("gastos separados em dois blocos: cartão (com a fatura) e conta", async ({ page, isMobile }) => {
+  await entrar(page, EMAIL_TESTE);
+  // Fatura que vence em 06/11 com compras de outubro + extrato da conta de novembro (inventados)
+  await page.goto("/importar");
+  const { readFileSync } = await import("node:fs");
+  await page.getByLabel("Arquivo do extrato").setInputFiles({
+    name: "Nubank_2026-11-06.csv",
+    mimeType: "text/csv",
+    buffer: readFileSync(path.resolve("tests/fixtures/nubank-exemplo.csv")),
+  });
+  await page.getByRole("button", { name: /^Importar \d+ gastos?$/ }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  const conta = ["Data,Valor,Identificador,Descrição", "03/11/2026,-25.00,c-1,Compra no débito - PADARIA EXEMPLO", "08/11/2026,-120.00,c-2,Transferência enviada pelo Pix - Fulano Exemplo - •••.000.000-•• - BANCO EXEMPLO"].join("\n");
+  await page.goto("/importar");
+  await page.getByLabel("Arquivo do extrato").setInputFiles({ name: "conta.csv", mimeType: "text/csv", buffer: Buffer.from(conta) });
+  await page.getByRole("button", { name: /^Importar \d+ gastos?$/ }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+
+  await page.goto("/gastos?mes=2026-11");
+  const cartao = page.getByRole("region", { name: "Cartão de crédito" });
+  const daConta = page.getByRole("region", { name: "Conta · débito, Pix e dinheiro" });
+  await expect(cartao).toContainText("Fatura que vence em 06/11");
+  await expect(cartao).toContainText("compras de 10/10 a 31/10");
+  await expect(cartao).toContainText("R$ 2.285,23"); // compras − estorno
+  await expect(daConta).toContainText("movimentos de 03/11 a 08/11");
+  await expect(daConta).toContainText("R$ 145,00");
+  await expect(cartao.getByText("iFood - NuPay").filter({ visible: true }).first()).toBeVisible();
+  await expect(cartao.getByText(/Padaria Exemplo/i)).toHaveCount(0);
+  await expect(daConta.getByText(/Padaria Exemplo/i).filter({ visible: true }).first()).toBeVisible();
+  // Total = cartão + conta
+  await expect(page.getByText(isMobile ? "R$ 2.430 saíram" : "R$ 2.430", { exact: !isMobile }).first()).toBeVisible();
+
+  // Filtro Cartão: só o bloco do cartão
+  await page.getByRole("navigation", { name: "Conta" }).getByRole("link", { name: "Cartão" }).click();
+  await expect(page.getByRole("region", { name: "Cartão de crédito" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Conta · débito, Pix e dinheiro" })).toHaveCount(0);
+});
