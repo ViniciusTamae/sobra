@@ -62,3 +62,18 @@ test("seletor de mês: setas, grade do ano, teclado e fechar", async ({ page }) 
   await page.getByRole("heading", { name: "Gastos", level: 1 }).click();
   await expect(page.getByRole("dialog", { name: "Escolher mês" })).toBeHidden();
 });
+
+test("Mês e Gastos abrem sempre no mês de hoje, mesmo com dados em outro mês", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await page.goto("/importar");
+  await page.getByLabel("Arquivo do extrato").setInputFiles(path.resolve("tests/fixtures/nubank-exemplo.csv"));
+  await page.getByRole("button", { name: /^Importar \d+ gastos?$/ }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+
+  const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", month: "long", year: "numeric" }).format(new Date());
+  const nome = hoje.replace(" de ", " ").replace(/^./, (c) => c.toUpperCase()); // "novembro de 2026" → "Novembro 2026"
+  for (const url of ["/", "/gastos"]) {
+    await page.goto(url);
+    await expect(page.getByRole("button", { name: new RegExp(`^Mês: ${nome}`) })).toBeVisible();
+  }
+});

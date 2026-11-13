@@ -14,7 +14,7 @@ import { CORES, listarCategoriasCompletas } from "@/lib/categorias";
 import { lerConfiguracoes } from "@/lib/configuracoes";
 import { listarRegras } from "@/lib/regras";
 import { resumoParaTela } from "@/lib/resumo";
-import { mesesComDados, ultimasImportacoes } from "@/lib/transacoes";
+import { filtroTransacoes, ultimasImportacoes } from "@/lib/transacoes";
 import { hojeSP } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Ajustes · Sobra" };
@@ -32,10 +32,10 @@ function Titulo() {
   return <h1 className="num-grande text-[40px] min-[760px]:text-[48px]">Ajustes</h1>;
 }
 
-async function Conteudo() {
+async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   await connection();
-  const meses = await mesesComDados();
-  const mes = meses[0] ?? hojeSP().slice(0, 7);
+  const pedido = filtroTransacoes.shape.mes.safeParse((await searchParams).mes);
+  const mes = pedido.success ? pedido.data : hojeSP().slice(0, 7); // orçamento do mês de hoje
   const [categorias, resumo, cfg, regras, importacoes, fixos] = await Promise.all([
     listarCategoriasCompletas(),
     resumoParaTela(mes),
@@ -105,10 +105,10 @@ function Outros({ importacoes }: { importacoes: Awaited<ReturnType<typeof ultima
   );
 }
 
-export default function Page() {
+export default function Page({ searchParams }: PageProps<"/ajustes">) {
   return (
     <Suspense fallback={<Titulo />}>
-      <Conteudo />
+      <Conteudo searchParams={searchParams as Promise<{ mes?: string }>} />
     </Suspense>
   );
 }

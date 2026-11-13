@@ -31,7 +31,7 @@ async function importarAmbos(page: Page) {
 test("ajustes: fixo/variável recalcula a meta na hora, meses da reserva e orçamento estourado", async ({ page, isMobile }) => {
   await entrar(page, EMAIL_TESTE);
   await importarAmbos(page);
-  await page.goto("/ajustes");
+  await page.goto("/ajustes?mes=2026-10"); // os dados de teste são de outubro (sem ?mes=, abre no mês de hoje)
   const meta = page.getByRole("region", { name: "Meta da reserva de emergência" });
   await expect(meta).toContainText("R$ 16.508"); // 6 × 2.751,36
 

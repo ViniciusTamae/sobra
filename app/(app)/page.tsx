@@ -34,7 +34,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
   const sp = await searchParams;
   const meses = await mesesComDados();
   const pedido = filtroTransacoes.shape.mes.safeParse(sp.mes);
-  const mes = pedido.success ? pedido.data : (meses[0] ?? hojeSP().slice(0, 7));
+  const mes = pedido.success ? pedido.data : hojeSP().slice(0, 7); // sempre abre no mês de hoje (São Paulo)
   const r = await resumoParaTela(mes);
   const { entrouCentavos, saiuCentavos, sobrouCentavos } = r.totais;
   const faltou = sobrouCentavos < 0;

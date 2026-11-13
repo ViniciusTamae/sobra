@@ -133,9 +133,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
   const sp = await searchParams;
   const [meses, categorias, contas] = await Promise.all([mesesComDados(), listarCategorias(), listarContas()]);
 
-  // Mês pedido (se válido), senão o mais recente com dados, senão o atual.
+  // Mês pedido (se válido), senão o mês de hoje.
   const pedido = filtroTransacoes.shape.mes.safeParse(sp.mes);
-  const mes = pedido.success ? pedido.data : (meses[0] ?? hojeSP().slice(0, 7));
+  const mes = pedido.success ? pedido.data : hojeSP().slice(0, 7); // sempre abre no mês de hoje (São Paulo)
   const filtro = filtroTransacoes.safeParse({ mes, categoria: sp.categoria || undefined, busca: sp.busca || undefined });
   const f = filtro.success ? filtro.data : { mes };
   const visao: Visao = VISOES.includes(sp.ver as Visao) ? (sp.ver as Visao) : "gastos";
