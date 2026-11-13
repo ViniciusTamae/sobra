@@ -8,7 +8,12 @@ import { urlAdminTeste } from "../helpers/supabase-local";
 
 const fixture = (nome: string) => path.resolve("tests/fixtures", nome);
 
-test.beforeEach(async () => {
+// Antes e depois de cada teste: banco limpo e categorias no padrão (os testes daqui trocam fixo/variável,
+// orçamento e meses; isso não pode vazar para os arquivos de teste seguintes).
+test.beforeEach(restaurar);
+test.afterAll(restaurar);
+
+async function restaurar() {
   const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
   await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
   await admin`update configuracoes set valor_cifrado = null`;
@@ -17,7 +22,7 @@ test.beforeEach(async () => {
   await admin`update categorias set tipo = 'fixo' where nome in ('Moradia','Família','Assinaturas','Educação','Impostos PJ')`;
   await admin`update categorias set tipo = 'variavel' where nome in ('Mercado','Delivery','Transporte','Saúde','Lazer')`;
   await admin.end();
-});
+}
 
 async function importarAmbos(page: Page) {
   for (const f of ["nubank-exemplo.csv", "nubank-conta-exemplo.csv"]) {
@@ -213,4 +218,17 @@ test("gastos: criar categoria nova direto no 'escolher categoria'", async ({ pag
   // E ela está em Ajustes, como fixa
   await page.goto("/ajustes");
   await expect(page.getByRole("button", { name: "Teste Bebidas: fixo. Trocar para variável" })).toBeVisible();
+});
+
+test("ajustes: categorias fixas aparecem primeiro; trocar para fixo sobe a categoria", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await page.goto("/ajustes");
+  const tipos = async () =>
+    (await page.getByRole("button", { name: /: (fixo|variável)\. Trocar para/ }).filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? "")));
+  const ordem = (xs: string[]) => xs.map((x) => (/: fixo\./.test(x) ? "F" : "V")).join("");
+  await expect.poll(async () => ordem(await tipos())).toMatch(/^F+V+$/);
+
+  await page.getByRole("button", { name: "Transporte: variável. Trocar para fixo" }).filter({ visible: true }).click();
+  await expect(page.getByRole("button", { name: "Transporte: fixo. Trocar para variável" }).filter({ visible: true })).toBeVisible();
+  await expect.poll(async () => ordem(await tipos())).toMatch(/^F+V+$/);
 });

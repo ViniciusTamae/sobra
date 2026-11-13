@@ -649,6 +649,7 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Cache do Turbopack (modo dev/Docker) não percebe troca de `@custom-variant` no globals.css: depois de mudar uma variante, `docker compose stop app && rm -rf .next/dev && docker compose up -d app`.
 - Movimento: globals.css (animar-entrada no app/(app)/template.tsx, animar-barra, diálogos com @starting-style, linha da aba com scale-x); tudo some com prefers-reduced-motion.
 - Offline: components/SemConexao.tsx + public/sw.js (cacheia SÓ /offline.html, nunca dados).
+- Sugerir orçamentos (Ajustes): valores do código em lib/orcamento.ts (fixa = maior mês; variável = média, nunca abaixo dos fixos marcados; até 3 meses antes do mês de hoje; R$ 10 em R$ 10). A IA só escreve o motivo (lib/sugestao-orcamento.ts, números conferidos). Nada grava até aplicar.
 - Cada categoria tem cor única (índice categorias_cor_unica); paleta em lib/cores.ts, igual à migration 0004.
 - Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
 - Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.

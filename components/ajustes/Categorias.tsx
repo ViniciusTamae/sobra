@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { paraCentavos } from "@/lib/parse/normalize";
 import { nomeMes, reaisInteiros, valor } from "@/lib/format";
+import { SugerirOrcamentos } from "./SugerirOrcamentos";
 import { Dialogo } from "@/components/gastos/Dialogo";
 
 export type LinhaCategoria = {
@@ -116,7 +117,10 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
     router.refresh();
   }
 
-  const lista = categorias.map((c) => ({ ...c, tipo: tiposLocais[c.id] ?? c.tipo }));
+  // Fixas primeiro; o resto na ordem de sempre (sort é estável).
+  const lista = categorias
+    .map((c) => ({ ...c, tipo: tiposLocais[c.id] ?? c.tipo }))
+    .sort((a, b) => Number(b.tipo === "fixo") - Number(a.tipo === "fixo"));
   const atual = edicao?.modo === "editar" ? edicao.c : null;
   // Cada categoria tem uma cor só dela: o seletor mostra a cor atual (ao editar) e as livres.
   const usadasPorOutras = new Set(categorias.filter((c) => c.id !== atual?.id).map((c) => c.cor.toUpperCase()));
@@ -127,13 +131,17 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
     <section aria-labelledby="categorias">
       <div className="flex items-baseline justify-between gap-4">
         <h2 id="categorias" className="text-[17px] font-bold">Categorias e orçamento</h2>
-        <button type="button" onClick={() => (setErro(null), setEdicao({ modo: "nova" }))} className="hidden min-h-11 font-bold underline underline-offset-4 min-[760px]:block">
-          + Nova categoria
-        </button>
+        <div className="hidden items-center gap-5 min-[760px]:flex">
+          <SugerirOrcamentos />
+          <button type="button" onClick={() => (setErro(null), setEdicao({ modo: "nova" }))} className="min-h-11 font-bold underline underline-offset-4">
+            + Nova categoria
+          </button>
+        </div>
       </div>
       <p className="mt-1 text-[13px] text-apagado">
         Fixo entra no cálculo da meta da reserva. A barra compara o orçamento com o gasto de {nomeMes(mes, true)}. Toque numa categoria para editar.
       </p>
+      <SugerirOrcamentos className="mt-3 w-full justify-center min-[760px]:hidden" />
 
       <table className="mt-3 w-full table-fixed text-[15px]">
         <colgroup>

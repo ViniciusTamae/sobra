@@ -2,6 +2,7 @@
 // de forma previsível. Nunca usada fora dos testes (o app só fala com ela via CLOUDFLARE_AI_BASE_URL).
 //   Categorização: "LOJA DO ZE" → Lazer 55% (palpite); "PASSAGENS EXEMPLO" → Lazer 90%; "NETFLIX" → Assinaturas 95%.
 //   Dica do mês: um texto sem números (passa na checagem de números inventados).
+//   Sugestão de orçamentos: um motivo sem números por categoria.
 import http from "node:http";
 
 const PORTA = Number(process.env.PORTA_IA_FALSA ?? 3199);
@@ -32,6 +33,9 @@ http
           if (/NETFLIX/.test(m[2])) itens.push({ i: Number(m[1]), categoria: "Assinaturas", confianca: 0.95, alternativas: ["Lazer"] });
         }
         resposta = { itens };
+      } else if (/sugestões de orçamento/i.test(sistema)) {
+        const cats = JSON.parse(usuario).categorias ?? [];
+        resposta = { motivos: cats.map((c) => ({ categoria: c.categoria, motivo: `Motivo de teste da IA para ${c.categoria}, sem números.` })) };
       } else {
         resposta = { dicas: ["Dica de teste da IA: olhe os maiores gastos variáveis do mês."] };
       }

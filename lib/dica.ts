@@ -86,7 +86,7 @@ function numerosDoResumo(o: unknown, acc: number[] = []): number[] {
  * Cada número do texto precisa estar no resumo (com até R$ 1 de arredondamento),
  * ou ser uma contagem pequena (1 a 12: "2 pedidos", "6 meses") ou o ano.
  */
-export function numerosConferem(texto: string, resumo: ResumoParaIA): boolean {
+export function numerosConferem(texto: string, resumo: unknown): boolean {
   const permitidos = numerosDoResumo(resumo).map(Math.abs);
   const anoAtual = new Date().getFullYear();
   return numerosNoTexto(texto).every(
