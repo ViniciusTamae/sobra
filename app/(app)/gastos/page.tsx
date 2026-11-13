@@ -8,6 +8,7 @@ import { ListaDeGastos } from "@/components/gastos/ListaDeGastos";
 import { NovoGasto } from "@/components/gastos/NovoGasto";
 import { ParaRevisar } from "@/components/gastos/ParaRevisar";
 import { hojeSP, plural, reais, reaisInteiros } from "@/lib/format";
+import { descricaoCurta } from "@/lib/padrao";
 import {
   aplicarFiltro,
   filtroTransacoes,
@@ -98,9 +99,14 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
             />
           </div>
           {maiorCat && resumo.maiorGasto && (
-            <p className="mt-3 text-[13px] text-apagado">
-              Maior categoria: {maiorCat.nome} ({pct}%) · Maior gasto: {resumo.maiorGasto.descricao}, {reais(resumo.maiorGasto.centavos)}
-            </p>
+            <div className="mt-3 text-[13px] text-apagado">
+              <p className="truncate">Maior categoria: {maiorCat.nome} ({pct}%)</p>
+              <p className="flex min-w-0 gap-1" title={resumo.maiorGasto.descricao}>
+                <span className="shrink-0">Maior gasto:</span>
+                <span className="min-w-0 truncate">{descricaoCurta(resumo.maiorGasto.descricao)}</span>
+                <span className="valor shrink-0">· {reais(resumo.maiorGasto.centavos)}</span>
+              </p>
+            </div>
           )}
           <div className="mt-6 border-t border-linha pt-6">
             <ParaRevisar pendentes={pendentes} categorias={opcoesCategoria} />

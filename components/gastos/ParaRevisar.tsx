@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Transacao } from "@/lib/transacoes";
 import { dataCurta, reais } from "@/lib/format";
+import { descricaoCurta } from "@/lib/padrao";
 import { Dialogo } from "./Dialogo";
 import { TrocarCategoria, type OpcaoCategoria } from "./TrocarCategoria";
 
@@ -25,7 +26,7 @@ export function ParaRevisar({ pendentes, categorias }: { pendentes: Transacao[];
         {pendentes.slice(0, 6).map((t) => (
           <li key={t.id} className="border-b border-revisar-linha py-3 last:border-0">
             <div className="flex justify-between gap-3 text-[14px]">
-              <span className="min-w-0 truncate font-bold uppercase">{t.descricaoOriginal}</span>
+              <span className="min-w-0 truncate font-bold uppercase" title={t.descricaoOriginal}>{descricaoCurta(t.descricaoOriginal)}</span>
               <span className="valor shrink-0 font-bold">{reais(t.valorCentavos)}</span>
             </div>
             <div className="mt-1 flex items-center justify-between text-[12px] text-apagado">

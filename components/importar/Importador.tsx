@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { decodificarArquivo, ehMovimentoInvestimento, ErroFormato, faturaEstaAberta, lerExtrato, type ResultadoLeitura } from "@/lib/parse";
 import { dataCurta, hojeSP, nomeMes, plural, reais, valor } from "@/lib/format";
 import { CategoryDot } from "@/components/CategoryDot";
+import { descricaoCurta } from "@/lib/padrao";
 import type { Previa, Situacao } from "@/lib/importar";
 
 type Categoria = { id: number; nome: string; cor: string };
@@ -340,7 +341,7 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
                       <li key={l.indice} className="flex items-center gap-4 border-b border-linha py-4">
                         <CategoryDot cor={l.ignorarNoTotal ? "var(--rule)" : (c?.cor ?? null)} tamanho={14} />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[16px] font-semibold uppercase">{l.t.descricaoOriginal}</p>
+                          <p className="truncate text-[16px] font-semibold uppercase" title={l.t.descricaoOriginal}>{descricaoCurta(l.t.descricaoOriginal)}</p>
                           <p className="text-[14px] text-apagado">
                             {dataCurta(l.t.data)} · <NomeCategoria l={l} />
                           </p>
@@ -384,7 +385,14 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
                     </button>
                   ))}
                 </div>
-                <table className="mt-4 w-full text-[14px]">
+                <table className="mt-4 w-full table-fixed text-[14px]">
+                  <colgroup>
+                    <col className="w-[52px]" />
+                    <col />
+                    <col className="w-[28%]" />
+                    <col className="w-[96px]" />
+                    <col className="w-[104px]" />
+                  </colgroup>
                   <thead>
                     <tr className="border-b-[1.5px] border-texto text-left text-[12px] font-extrabold tracking-[0.08em]">
                       <th className="py-2 pr-3 font-extrabold">DATA</th>
@@ -400,11 +408,13 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
                       return (
                         <tr key={l.indice} className={`border-b border-linha ${l.situacao === "existe" ? "text-apagado" : ""}`}>
                           <td className="valor py-3 pr-3 text-apagado">{dataCurta(l.t.data)}</td>
-                          <td className="max-w-[260px] truncate py-3 pr-3 uppercase">{l.t.descricaoOriginal}</td>
-                          <td className="py-3 pr-3 whitespace-nowrap">
-                            <span className="inline-flex items-center gap-2">
+                          <td className="truncate py-3 pr-3 uppercase" title={l.t.descricaoOriginal}>{descricaoCurta(l.t.descricaoOriginal)}</td>
+                          <td className="py-3 pr-3">
+                            <span className="flex min-w-0 items-center gap-2">
                               <CategoryDot cor={l.ignorarNoTotal ? "var(--rule)" : (c?.cor ?? null)} />
-                              <NomeCategoria l={l} />
+                              <span className="min-w-0 truncate">
+                                <NomeCategoria l={l} />
+                              </span>
                             </span>
                           </td>
                           <td className="py-3 pr-3">

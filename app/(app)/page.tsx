@@ -6,6 +6,7 @@ import { SegmentedBar } from "@/components/SegmentedBar";
 import { ReservaBloco } from "@/components/mes/ReservaBloco";
 import { SobraPorMes } from "@/components/mes/SobraPorMes";
 import { dataCurta, hojeSP, nomeMes, reaisInteiros, valor } from "@/lib/format";
+import { descricaoCurta } from "@/lib/padrao";
 import { mesesComDados } from "@/lib/transacoes";
 import { resumoParaTela } from "@/lib/resumo";
 import { filtroTransacoes } from "@/lib/transacoes";
@@ -126,7 +127,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
                 {r.maioresGastos.map((g, i) => (
                   <li key={i} className="flex items-center gap-3 border-b border-linha py-3 text-[15px]">
                     <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: g.cor }} aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate" title={g.categoria}>{g.descricao}</span>
+                    <span className="min-w-0 flex-1 truncate" title={g.descricao}>{descricaoCurta(g.descricao)}</span>
                     <span className="valor text-[13px] text-apagado">{dataCurta(g.data)}</span>
                     <span className="valor w-[88px] text-right font-bold">{valor(g.centavos)}</span>
                   </li>

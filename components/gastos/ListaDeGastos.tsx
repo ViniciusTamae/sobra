@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Transacao } from "@/lib/transacoes";
 import { ehMovimentoInvestimento } from "@/lib/parse/normalize";
+import { descricaoCurta } from "@/lib/padrao";
 import { dataCurta, diaComSemana, reais, valor } from "@/lib/format";
 import { CategoryDot } from "@/components/CategoryDot";
 import { Dialogo } from "./Dialogo";
@@ -83,7 +84,7 @@ export function ListaDeGastos({ transacoes, categorias }: { transacoes: Transaca
                     <button type="button" onClick={() => abrir(t)} className="flex w-full items-center gap-4 py-4 text-left">
                       <CategoryDot cor={cor(t)} tamanho={14} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[16px] font-semibold uppercase">{t.descricaoOriginal}</span>
+                        <span className="block truncate text-[16px] font-semibold uppercase" title={t.descricaoOriginal}>{descricaoCurta(t.descricaoOriginal)}</span>
                         <span className="block text-[14px] text-apagado">
                           <NomeCategoria t={t} convite />
                         </span>
@@ -102,7 +103,15 @@ export function ListaDeGastos({ transacoes, categorias }: { transacoes: Transaca
       </div>
 
       {/* Computador: tabela */}
-      <table className="hidden w-full text-[14px] min-[1000px]:table">
+      {/* table-fixed: as colunas nunca passam da largura da tabela (descrições longas são cortadas com "…") */}
+      <table className="hidden w-full table-fixed text-[14px] min-[1000px]:table">
+        <colgroup>
+          <col className="w-[56px]" />
+          <col />
+          <col className="w-[30%]" />
+          <col className="w-[72px]" />
+          <col className="w-[108px]" />
+        </colgroup>
         <thead>
           <tr className="border-b-[1.5px] border-texto text-left text-[12px] tracking-[0.08em]">
             <th className="py-2 pr-3 font-extrabold">DATA</th>
@@ -120,18 +129,20 @@ export function ListaDeGastos({ transacoes, categorias }: { transacoes: Transaca
               className={`cursor-pointer border-b border-linha hover:bg-campo ${!t.categoriaId && !t.ignorarNoTotal ? "bg-revisar" : ""}`}
             >
               <td className="valor py-3 pr-3 text-apagado">{dataCurta(t.data)}</td>
-              <td className="max-w-[280px] py-3 pr-3">
+              <td className="py-3 pr-3" title={t.descricaoOriginal}>
                 <button type="button" onClick={(e) => (e.stopPropagation(), abrir(t))} className="block w-full truncate text-left uppercase">
-                  {t.descricaoOriginal}
+                  {descricaoCurta(t.descricaoOriginal)}
                 </button>
               </td>
-              <td className="py-3 pr-3 whitespace-nowrap">
-                <span className="inline-flex items-center gap-2">
+              <td className="py-3 pr-3">
+                <span className="flex min-w-0 items-center gap-2">
                   <CategoryDot cor={cor(t)} />
-                  <NomeCategoria t={t} />
+                  <span className="min-w-0 truncate">
+                    <NomeCategoria t={t} />
+                  </span>
                 </span>
               </td>
-              <td className="py-3 pr-3 text-apagado">{t.contaTipo === "cartao" ? "Cartão" : t.contaNome === "Dinheiro" ? "Dinheiro" : "Conta"}</td>
+              <td className="truncate py-3 pr-3 text-apagado">{t.contaTipo === "cartao" ? "Cartão" : t.contaNome === "Dinheiro" ? "Dinheiro" : "Conta"}</td>
               <td className={`valor py-3 text-right font-bold ${t.valorCentavos > 0 ? "text-positivo" : ""} ${t.ignorarNoTotal ? "text-apagado" : ""}`}>
                 {sinal(t)}
                 {valor(t.valorCentavos)}

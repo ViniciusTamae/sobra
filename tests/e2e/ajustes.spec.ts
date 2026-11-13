@@ -98,7 +98,7 @@ test("gastos: escolher categoria com 'usar sempre' cria a regra e aplica nos out
   await page.goto("/gastos?mes=2026-10");
   const lista = isMobile ? page.locator("section[aria-label]") : page.locator("table");
 
-  await lista.getByText("Compra no débito - PAG*JOSEMARIA").click();
+  await lista.getByText("Débito · PAG*JOSEMARIA").click();
   const detalhes = page.getByRole("dialog", { name: "Detalhes do gasto" });
   await detalhes.getByRole("button", { name: "Mercado" }).click();
   await expect(detalhes.getByLabel("Trecho da descrição para a regra")).toHaveValue("JOSEMARIA");

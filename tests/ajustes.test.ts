@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizarPadrao, sugerirPadrao } from "@/lib/padrao";
+import { descricaoCurta, normalizarPadrao, sugerirPadrao } from "@/lib/padrao";
 import { gerarCsv, type LinhaExportacao } from "@/lib/exportar";
 
 describe("sugerirPadrao", () => {
@@ -87,5 +87,18 @@ describe("paleta de cores", () => {
     expect(primeiraCorLivre([])).toBe(CORES[0]);
     expect(primeiraCorLivre([CORES[0].toLowerCase(), CORES[1]])).toBe(CORES[2]);
     expect(primeiraCorLivre([...CORES])).toBeNull();
+  });
+});
+
+describe("descricaoCurta", () => {
+  it.each([
+    ["Transferência enviada pelo Pix - Fulano Exemplo da Silva - •••.222.333-•• - PICPAY (0380) Agência: 1 Conta: 1-9", "Pix para Fulano Exemplo da Silva"],
+    ["Transferência recebida pelo Pix - EMPRESA EXEMPLO LTDA - 00.000.000/0001-00 - ITAU", "Pix de EMPRESA EXEMPLO LTDA"],
+    ["Transferência Recebida - Beltrano Exemplo - •••.000.111-•• - NU PAGAMENTOS", "Pix de Beltrano Exemplo"],
+    ["Compra no débito - MERCEARIA EXEMPLO", "Débito · MERCEARIA EXEMPLO"],
+    ["iFood - NuPay", "iFood - NuPay"],
+    ["Aplicação RDB", "Aplicação RDB"],
+  ])("%s → %s", (original, esperado) => {
+    expect(descricaoCurta(original)).toBe(esperado);
   });
 });

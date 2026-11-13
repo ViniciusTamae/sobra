@@ -131,7 +131,13 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
         Fixo entra no cálculo da meta da reserva. A barra compara o orçamento com o gasto de {nomeMes(mes, true)}. Toque numa categoria para editar.
       </p>
 
-      <table className="mt-3 w-full text-[15px]">
+      <table className="mt-3 w-full table-fixed text-[15px]">
+        <colgroup>
+          <col />
+          <col className="w-[96px]" />
+          <col className="w-[92px] min-[760px]:w-[104px]" />
+          <col className="hidden w-[38%] min-[1000px]:table-column" />
+        </colgroup>
         <thead>
           <tr className="border-b-[1.5px] border-texto text-left text-[12px] tracking-[0.08em]">
             <th className="py-2 pr-3 font-extrabold">CATEGORIA</th>
@@ -144,9 +150,9 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
           {lista.map((c) => (
             <tr key={c.id} className="border-b border-linha align-middle">
               <td className="py-3 pr-3">
-                <button type="button" onClick={() => (setErro(null), setEdicao({ modo: "editar", c }))} className="flex min-h-11 items-center gap-2.5 text-left font-semibold">
+                <button type="button" onClick={() => (setErro(null), setEdicao({ modo: "editar", c }))} className="flex min-h-11 w-full min-w-0 items-center gap-2.5 text-left font-semibold" title={c.nome}>
                   <span className="size-3 shrink-0 rounded-[2px]" style={{ background: c.cor }} aria-hidden="true" />
-                  {c.nome}
+                  <span className="min-w-0 truncate">{c.nome}</span>
                 </button>
               </td>
               <td className="py-3 pr-3">
