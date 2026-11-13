@@ -15,6 +15,7 @@
   --cta: #C8452A;     --cta-fg: #FFFFFF;
   --cat-moradia: #C8452A;   --cat-mercado: #E9A93B;  --cat-familia: #2E5EAA;
   --cat-delivery: #8E4162;  --cat-transporte: #4E7D4D; --cat-outros: #A39A8A;
+  --reserve-fill: #4E7D4D;  --future: #CFC6B6;  --dashed: #1A1916;   /* tela Reserva */
   color-scheme: light;
 }
 .dark {
@@ -23,6 +24,7 @@
   --empty: #38352F;   --positive: #8FC48D; --over: #E06A4E;
   --review-bg: #24221E; --review-line: #3A3731;
   --cat-outros: #6E685D;
+  --reserve-fill: #8FC48D;  --future: #4A463F;  --dashed: #F3EEE4;
   color-scheme: dark;
 }
 
@@ -46,6 +48,9 @@
   --color-cat-delivery: var(--cat-delivery);
   --color-cat-transporte: var(--cat-transporte);
   --color-cat-outros: var(--cat-outros);
+  --color-reserva: var(--reserve-fill);
+  --color-futuro: var(--future);
+  --color-tracejado: var(--dashed);
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
@@ -102,10 +107,28 @@
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+@keyframes sobra-crescer-y {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
 
 @layer components {
-  .animar-entrada { animation: sobra-entrar 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-  .animar-barra { transform-origin: left; animation: sobra-crescer-x 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  /* "backwards": depois de entrar, a animação deixa de valer (um transform preso quebraria o position: fixed dos filhos). */
+  .animar-entrada { animation: sobra-entrar 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
+  /*
+   * Cascata: cada pedaço de uma barra só cresce quando o anterior termina (1º a categoria maior, depois a
+   * próxima…). Índice em --i e duração de cada pedaço em --dur (components/cascata.ts); atraso = i × dur.
+   */
+  .cascata-x, .cascata-y, .cascata-y-baixo {
+    animation-duration: var(--dur, 350ms);
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.3, 1);
+    animation-fill-mode: both;
+    animation-delay: calc(var(--i, 0) * var(--dur, 350ms));
+  }
+  .cascata-x { transform-origin: left; animation-name: sobra-crescer-x; }
+  .cascata-y { transform-origin: bottom; animation-name: sobra-crescer-y; }
+  .cascata-y-baixo { transform-origin: top; animation-name: sobra-crescer-y; }
 }
 
 @layer base {
@@ -145,6 +168,7 @@ dialog::backdrop { transition: background-color 0.28s ease-out, overlay 0.28s al
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, ::backdrop {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { MonthPicker } from "@/components/MonthPicker";
+import { ChaveDoMes } from "@/components/ChaveDoMes";
 import { SegmentedBar } from "@/components/SegmentedBar";
 import { FiltrosGastos } from "@/components/gastos/FiltrosGastos";
 import { ListaDeGastos } from "@/components/gastos/ListaDeGastos";
@@ -329,7 +330,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
 export default function Page({ searchParams }: PageProps<"/gastos">) {
   return (
     <Suspense fallback={<h1 className="num-grande text-[40px] min-[760px]:text-[48px]">Gastos</h1>}>
-      <Conteudo searchParams={searchParams as Promise<Params>} />
+      <ChaveDoMes searchParams={searchParams}>
+        <Conteudo searchParams={searchParams as Promise<Params>} />
+      </ChaveDoMes>
     </Suspense>
   );
 }

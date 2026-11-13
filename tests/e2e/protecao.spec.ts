@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("sem sessão", () => {
-  for (const rota of ["/", "/gastos", "/importar", "/ajustes"]) {
+  for (const rota of ["/", "/reserva", "/gastos", "/importar", "/ajustes"]) {
     test(`${rota} volta para /entrar`, async ({ page }) => {
       await page.goto(rota);
       await expect(page).toHaveURL(/\/entrar/);
@@ -15,7 +15,7 @@ test.describe("sem sessão", () => {
   });
 
   test("/api responde 401 em JSON", async ({ request }) => {
-    for (const rota of ["/api/transacoes", "/api/resumo?mes=2026-10", "/api"]) {
+    for (const rota of ["/api/transacoes", "/api/resumo?mes=2026-10", "/api/reserva", "/api"]) {
       const res = await request.get(rota, { maxRedirects: 0 });
       expect(res.status(), rota).toBe(401);
       expect(await res.json()).toEqual({ erro: "não autenticado" });

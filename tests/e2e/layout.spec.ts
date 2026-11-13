@@ -87,7 +87,7 @@ test("Gastos, Importar, Mês e Ajustes não quebram com descrições longas", as
   await page.getByRole("button", { name: /^Importar \d+ gastos?$/ }).click();
   await expect(page.getByRole("status")).toBeVisible();
 
-  const rotas = ["/gastos?mes=2026-10", "/?mes=2026-10", "/ajustes", "/importar"];
+  const rotas = ["/gastos?mes=2026-10", "/?mes=2026-10", "/ajustes", "/importar", "/reserva"];
   for (const w of isMobile ? LARGURAS_CELULAR : LARGURAS_COMPUTADOR) {
     await page.setViewportSize({ width: w, height: 900 });
     for (const rota of rotas) {

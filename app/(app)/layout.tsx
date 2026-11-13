@@ -9,7 +9,8 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-dvh">
       <SideNav />
       <div className="min-w-0 flex-1">
-        <header className="flex items-center justify-between px-5 pt-8 min-[760px]:hidden">
+        {/* Na tela Reserva o topo do celular é "← Mês" (o logo some) */}
+        <header className="flex items-center justify-between px-5 pt-8 min-[760px]:hidden [:root:has([data-tela=reserva])_&]:hidden">
           <Link href="/" aria-label="sobra — início" className="text-[30px]">
             <Logo />
           </Link>

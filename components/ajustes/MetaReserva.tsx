@@ -2,15 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { paraCentavos } from "@/lib/parse/normalize";
-import { dataCurta, reais, reaisInteiros, valor } from "@/lib/format";
-import { Dialogo } from "@/components/gastos/Dialogo";
+import Link from "next/link";
+import { dataCurta, reais, reaisInteiros } from "@/lib/format";
 
 async function patch(corpo: object) {
   return fetch("/api/configuracoes", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
 }
 
-/** Painel areia: meta = meses × custo fixo médio; seletor − N +; valor já guardado. */
+/** Painel areia: meta = meses × custo fixo médio; seletor − N +; valor já guardado (editado na tela Reserva). */
 export function MetaReserva({
   metaCentavos,
   fixoMedioCentavos,
@@ -34,8 +33,6 @@ export function MetaReserva({
     setMesesAnterior(meses);
     setMesesLocal(meses);
   }
-  const [editando, setEditando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
 
   // A meta muda na hora (otimista); o servidor confirma no refresh.
   const meta = fixoMedioCentavos * mesesLocal || metaCentavos;
@@ -47,21 +44,6 @@ export function MetaReserva({
       await patch({ mesesReserva: novo });
       router.refresh();
     });
-  }
-
-  async function salvarGuardado(form: FormData) {
-    setErro(null);
-    let c: number;
-    try {
-      c = paraCentavos(String(form.get("valor") ?? "") || "0");
-    } catch {
-      return setErro("Valor inválido. Ex.: 11.585,00");
-    }
-    if (c < 0) return setErro("Não pode ser negativo.");
-    const res = await patch({ reservaAtualCentavos: c });
-    if (!res.ok) return setErro("Não deu para salvar.");
-    setEditando(false);
-    router.refresh();
   }
 
   return (
@@ -93,23 +75,11 @@ export function MetaReserva({
               : "atualiza sozinho com aplicações e resgates"}
           </span>
         </span>
-        <button type="button" onClick={() => setEditando(true)} className="min-h-11 px-2 font-bold underline underline-offset-4">
-          Editar
-        </button>
+        <Link href="/reserva" className="min-h-11 content-center px-2 font-bold underline underline-offset-4">
+          Ver onde está
+        </Link>
       </div>
 
-      <Dialogo aberto={editando} aoFechar={() => setEditando(false)} titulo="Quanto você tem guardado hoje">
-        {editando && (
-          <form action={salvarGuardado} className="flex flex-col gap-4" noValidate>
-            <label htmlFor="guardado" className="sr-only">Valor guardado (R$)</label>
-            <input id="guardado" name="valor" inputMode="decimal" autoFocus defaultValue={guardadoCentavos ? valor(guardadoCentavos) : ""} placeholder="0,00"
-              className="valor min-h-12 w-full rounded-campo border border-linha bg-campo px-4 text-[20px] font-bold focus:border-texto focus:outline-none" />
-            <p className="text-[13px] text-apagado">Daqui para frente, cada Aplicação do extrato soma e cada Resgate subtrai sozinho.</p>
-            {erro && <p role="alert" className="text-[14px] font-semibold text-estouro">{erro}</p>}
-            <button type="submit" className="min-h-[52px] rounded-campo bg-cta text-[17px] font-extrabold text-cta-texto">Salvar</button>
-          </form>
-        )}
-      </Dialogo>
     </section>
   );
 }

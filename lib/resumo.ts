@@ -22,7 +22,7 @@ export type ResumoTela = ResumoMes & {
  * "Cobre o mês": a fatura vence nele; sem vencimento conhecido, o período das compras passa pelo mês
  * (importações antigas sem período usam as datas das próprias transações).
  */
-async function mesProvisorio(mes: string): Promise<boolean> {
+export async function mesProvisorio(mes: string): Promise<boolean> {
   const inicio = `${mes}-01`;
   const [r] = await db()<{ fatura_aberta: boolean }[]>`
     with periodos as (

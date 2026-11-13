@@ -1,5 +1,6 @@
 export const ABAS = [
   { href: "/", label: "Mês" },
+  { href: "/reserva", label: "Reserva" },
   { href: "/gastos", label: "Gastos" },
   { href: "/importar", label: "Importar" },
   { href: "/ajustes", label: "Ajustes" },

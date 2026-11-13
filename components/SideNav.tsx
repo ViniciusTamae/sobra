@@ -6,7 +6,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { isAbaAtiva } from "./nav";
 import { Logo } from "./Logo";
 import { SairButton } from "./SairButton";
-import { IconeAjustes, IconeGastos, IconeImportar, IconeMes, IconeRecolher, IconeSair } from "./IconesNav";
+import { IconeAjustes, IconeGastos, IconeImportar, IconeMes, IconeRecolher, IconeReserva, IconeSair } from "./IconesNav";
 
 /**
  * Estado "recolhido" vive em <html data-menu="fechado"> (aplicado antes da pintura pelo script do
@@ -52,6 +52,7 @@ function Rotulo({ icone, texto, ativa }: { icone: ReactNode; texto: string; ativ
 
 const PRINCIPAIS = [
   { href: "/", label: "Mês", icone: <IconeMes /> },
+  { href: "/reserva", label: "Reserva", icone: <IconeReserva /> },
   { href: "/gastos", label: "Gastos", icone: <IconeGastos /> },
   { href: "/importar", label: "Importar", icone: <IconeImportar /> },
 ] as const;

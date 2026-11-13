@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { MonthPicker } from "@/components/MonthPicker";
+import { ChaveDoMes } from "@/components/ChaveDoMes";
 import { SegmentedBar } from "@/components/SegmentedBar";
 import { ReservaBloco } from "@/components/mes/ReservaBloco";
 import { SobraPorMes } from "@/components/mes/SobraPorMes";
@@ -149,7 +150,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
     <Suspense fallback={<p className="text-apagado">Carregando o mês…</p>}>
-      <Conteudo searchParams={searchParams as Promise<{ mes?: string }>} />
+      <ChaveDoMes searchParams={searchParams}>
+        <Conteudo searchParams={searchParams as Promise<{ mes?: string }>} />
+      </ChaveDoMes>
     </Suspense>
   );
 }

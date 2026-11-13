@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { alteracaoConfiguracoes, alterarConfiguracoes, lerConfiguracoes } from "@/lib/configuracoes";
+import { alteracaoConfiguracoes, alterarConfiguracoes, lerConfiguracoes, ReservaEmPosicoes } from "@/lib/configuracoes";
 import { entradaInvalida, erroInterno, naoAutenticado, usuarioAutorizado } from "@/lib/sessao";
 
 /** GET /api/configuracoes: meses da reserva e quanto já está guardado. */
@@ -20,6 +20,7 @@ export async function PATCH(request: NextRequest) {
   try {
     return NextResponse.json(await alterarConfiguracoes(entrada.data));
   } catch (e) {
+    if (e instanceof ReservaEmPosicoes) return NextResponse.json({ erro: "o valor guardado agora se atualiza na tela Reserva, em cada aplicação" }, { status: 409 });
     return erroInterno("alterar configurações", e);
   }
 }

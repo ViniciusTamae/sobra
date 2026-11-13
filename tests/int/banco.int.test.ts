@@ -17,6 +17,9 @@ const TABELAS = [
   "analises",
   "configuracoes",
   "emails_autorizados",
+  "fixos",
+  "reserva_posicoes",
+  "reserva_movimentos",
 ] as const;
 
 const sb = localSupabase();

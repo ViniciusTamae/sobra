@@ -9,7 +9,7 @@ const fixture = (nome: string) => path.resolve("tests/fixtures", nome);
 
 test.beforeEach(async () => {
   const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
-  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos, reserva_posicoes, reserva_movimentos restart identity cascade`;
   await admin`update configuracoes set valor_cifrado = null`;
   await admin.end();
 });
@@ -28,7 +28,7 @@ test("mês sem dados convida a importar", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("link", { name: "Importar extrato" }).last()).toBeVisible();
 });
 
-test("aba Mês mostra os mesmos números do /api/resumo e a reserva é editável", async ({ page, isMobile }) => {
+test("aba Mês mostra os mesmos números do /api/resumo e o bloco da reserva abre a tela Reserva", async ({ page, isMobile }) => {
   await entrar(page, EMAIL_TESTE);
   await importarArquivo(page, "nubank-exemplo.csv");
   await importarArquivo(page, "nubank-conta-exemplo.csv");
@@ -55,14 +55,19 @@ test("aba Mês mostra os mesmos números do /api/resumo e a reserva é editável
   }
 
   // Reserva: meta 6 × 2.751,36 = 16.508; guardar 8.254,08 = 50%
-  const reserva = main.getByRole("button", { name: /Reserva de emergência/ });
+  const reserva = main.getByRole("link", { name: "Ver reserva de emergência" });
   await expect(reserva).toContainText("0%");
   await expect(reserva).toContainText("R$ 0 de R$ 16.508");
   await reserva.click();
-  const dialogo = page.getByRole("dialog", { name: "Reserva de emergência" });
-  await dialogo.getByLabel("Quanto você tem guardado hoje (R$)").fill("8.254,08");
-  await dialogo.getByRole("button", { name: "Salvar" }).click();
+  await expect(page).toHaveURL(/\/reserva$/);
+  await expect(page.getByRole("heading", { name: "Reserva de emergência" })).toBeVisible();
+  await page.getByRole("button", { name: "Adicionar onde está o dinheiro" }).click();
+  const dialogo = page.getByRole("dialog", { name: "Onde está o dinheiro" });
+  await dialogo.getByLabel("Nome").fill("Caixinha Exemplo");
+  await dialogo.getByLabel("Saldo hoje (R$)").fill("8.254,08");
+  await dialogo.getByRole("button", { name: "Adicionar" }).click();
   await expect(dialogo).toBeHidden();
+  await page.goto("/?mes=2026-10");
   await expect(reserva).toContainText("50%");
   await expect(reserva).toContainText("R$ 8.254 de R$ 16.508");
   expect((await (await page.request.get("/api/configuracoes")).json()).reservaAtualCentavos).toBe(825408);
@@ -107,4 +112,49 @@ test("fatura com vencimento no nome conta no mês do vencimento", async ({ page 
   await expect(page.getByRole("main").getByText("R$ 2.285", { exact: true })).toBeVisible();
   await page.goto("/gastos?mes=2026-11");
   await expect(page.getByRole("main").getByText(/31\/10|SÁB, 31 OUT/).filter({ visible: true }).first()).toBeVisible();
+});
+
+test("barra por categoria cresce em cascata: o próximo pedaço só começa quando o anterior termina; sem animação com 'reduzir movimento'", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importarArquivo(page, "nubank-exemplo.csv");
+  const tempos = async () => {
+    await page.goto("/?mes=2026-10");
+    const barra = page.getByRole("main").getByRole("img", { name: /^Para onde foi o dinheiro/ });
+    await expect(barra).toBeVisible();
+    return barra.locator(".cascata-x").evaluateAll((els) =>
+      els.map((e) => ({ atraso: parseFloat(getComputedStyle(e).animationDelay), duracao: parseFloat(getComputedStyle(e).animationDuration) })),
+    );
+  };
+  const t = await tempos();
+  expect(t.length).toBeGreaterThan(2);
+  expect(t[0].atraso).toBe(0);
+  for (let i = 1; i < t.length; i++) expect(t[i].atraso).toBeCloseTo(t[i - 1].atraso + t[i - 1].duracao, 3);
+  expect(t.at(-1)!.atraso + t.at(-1)!.duracao).toBeLessThanOrEqual(1.85); // a barra toda em ~1,8 s
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect((await tempos()).every((x) => x.atraso === 0)).toBe(true);
+});
+
+test("trocar de mês recria a tela: as barras crescem de novo desde o começo", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importarArquivo(page, "nubank-exemplo.csv");
+  // Setembro com a mesma categoria principal de outubro: é aí que o React reaproveitava o pedaço da barra
+  const principal = (await (await page.request.get("/api/resumo?mes=2026-10")).json()).legenda[0].categoriaId;
+  expect((await page.request.post("/api/transacoes", { data: { data: "2026-09-10", descricao: "Compra Exemplo", valorCentavos: -999000, categoriaId: principal, contaId: 1 } })).status()).toBe(201);
+  const barra = page.getByRole("main").getByRole("img", { name: /^Para onde foi o dinheiro/ });
+  const marcar = () => barra.locator(".cascata-x").first().evaluate((el) => ((el as HTMLElement).dataset.marcaTeste = "1"));
+  const marcado = () => barra.locator(".cascata-x").first().evaluate((el) => (el as HTMLElement).dataset.marcaTeste ?? null);
+
+  await page.goto("/?mes=2026-10");
+  await expect(barra).toBeVisible();
+  await marcar();
+  await page.getByRole("button", { name: "Mês anterior: Setembro 2026" }).first().click();
+  await expect(page).toHaveURL(/mes=2026-09/);
+  await expect(barra).toBeVisible();
+  expect(await marcado()).toBeNull(); // elemento novo = animação do zero
+  await marcar();
+  await page.getByRole("button", { name: "Próximo mês: Outubro 2026" }).first().click();
+  await expect(page).toHaveURL(/mes=2026-10/);
+  await expect(barra).toBeVisible();
+  expect(await marcado()).toBeNull();
 });

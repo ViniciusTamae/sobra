@@ -7,6 +7,7 @@ import { nomeMes, reaisInteiros, valor } from "@/lib/format";
 import { SugerirOrcamentos } from "./SugerirOrcamentos";
 import { ExcluirCategoria } from "./ExcluirCategoria";
 import { Dialogo } from "@/components/gastos/Dialogo";
+import { cascata } from "@/components/cascata";
 
 export type LinhaCategoria = {
   id: number;
@@ -41,7 +42,7 @@ function EtiquetaTipo({ c, aoTrocar }: { c: LinhaCategoria; aoTrocar: () => void
   );
 }
 
-function BarraOrcamento({ c }: { c: LinhaCategoria }) {
+function BarraOrcamento({ c, i = 0, total = 0 }: { c: LinhaCategoria; i?: number; total?: number }) {
   if (!c.orcamentoCentavos) {
     return <p className="text-[12px] text-apagado">{c.gastoMesCentavos > 0 ? `${reaisInteiros(c.gastoMesCentavos)} · sem orçamento` : "—"}</p>;
   }
@@ -50,7 +51,7 @@ function BarraOrcamento({ c }: { c: LinhaCategoria }) {
   return (
     <div>
       <div className="h-[7px] overflow-hidden rounded-full bg-vazio" role="img" aria-label={`${pct}% do orçamento`}>
-        <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: estourou ? "var(--over)" : c.cor }} />
+        <div className="cascata-x h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: estourou ? "var(--over)" : c.cor, ...cascata(i, total, 250) }} />
       </div>
       <p className={`mt-1 text-[12px] ${estourou ? "font-bold text-estouro" : "text-apagado"}`}>
         {reaisInteiros(c.gastoMesCentavos)} · {pct}%{estourou && ` — passou ${reaisInteiros(c.gastoMesCentavos - c.orcamentoCentavos)}`}
@@ -161,7 +162,7 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
           </tr>
         </thead>
         <tbody>
-          {lista.map((c) => (
+          {lista.map((c, i) => (
             <tr key={c.id} className="border-b border-linha align-middle">
               <td className="py-3 pr-3">
                 <button type="button" onClick={() => (setErro(null), setEdicao({ modo: "editar", c }))} className="group flex min-h-11 w-full min-w-0 items-center gap-2.5 text-left font-semibold" title={c.nome}>
@@ -178,7 +179,7 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
                 </button>
               </td>
               <td className="hidden py-3 min-[1000px]:table-cell">
-                <BarraOrcamento c={c} />
+                <BarraOrcamento c={c} i={i} total={lista.length} />
               </td>
             </tr>
           ))}

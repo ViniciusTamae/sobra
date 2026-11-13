@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ChaveDoMes } from "@/components/ChaveDoMes";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { SairButton } from "@/components/SairButton";
@@ -108,7 +109,9 @@ function Outros({ importacoes }: { importacoes: Awaited<ReturnType<typeof ultima
 export default function Page({ searchParams }: PageProps<"/ajustes">) {
   return (
     <Suspense fallback={<Titulo />}>
-      <Conteudo searchParams={searchParams as Promise<{ mes?: string }>} />
+      <ChaveDoMes searchParams={searchParams}>
+        <Conteudo searchParams={searchParams as Promise<{ mes?: string }>} />
+      </ChaveDoMes>
     </Suspense>
   );
 }

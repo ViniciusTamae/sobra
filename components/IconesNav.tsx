@@ -9,6 +9,15 @@ export function IconeMes() {
     </svg>
   );
 }
+export function IconeReserva() {
+  return (
+    <svg {...base}>
+      <rect x="4" y="13" width="4" height="7" rx="1" />
+      <rect x="10" y="9" width="4" height="11" rx="1" />
+      <rect x="16" y="5" width="4" height="15" rx="1" />
+    </svg>
+  );
+}
 export function IconeGastos() {
   return (
     <svg {...base}>

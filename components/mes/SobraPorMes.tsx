@@ -1,5 +1,6 @@
 import type { PontoHistorico } from "@/lib/resumo";
 import { nomeMes } from "@/lib/format";
+import { cascata } from "@/components/cascata";
 
 const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 const ALTURA = 150; // px da área das barras
@@ -23,7 +24,7 @@ export function SobraPorMes({ pontos, mesAtual }: { pontos: PontoHistorico[]; me
       <h2 id="sobra-por-mes" className="text-[17px] font-bold">Quanto sobrou por mês</h2>
       <p className="sr-only">{descricao || "Ainda não há meses com dados."}</p>
       <ol className="mt-6 grid grid-cols-6 gap-3" aria-hidden="true">
-        {pontos.map((p) => {
+        {pontos.map((p, i) => {
           const atual = p.mes === mesAtual;
           const v = p.sobrouCentavos;
           const h = Math.max(2, Math.round((Math.abs(v) / escala) * ALTURA));
@@ -35,7 +36,7 @@ export function SobraPorMes({ pontos, mesAtual }: { pontos: PontoHistorico[]; me
                 {p.temDados && v >= 0 && (
                   <>
                     <span className={`valor mb-1 text-[12px] font-bold ${atual ? "" : "text-apagado"}`}>{inteiro.format(Math.round(v / 100))}</span>
-                    <span className={`w-full max-w-[60px] rounded-t-[4px] ${cor}`} style={{ height: h }} />
+                    <span className={`cascata-y w-full max-w-[60px] rounded-t-[4px] ${cor}`} style={{ height: h, ...cascata(i, pontos.length, 250) }} />
                   </>
                 )}
               </div>
@@ -44,7 +45,7 @@ export function SobraPorMes({ pontos, mesAtual }: { pontos: PontoHistorico[]; me
                 <div className="flex w-full flex-col items-center border-t border-linha" style={{ height: alturaNeg + 22 }}>
                   {p.temDados && v < 0 && (
                     <>
-                      <span className={`w-full max-w-[60px] rounded-b-[4px] ${cor} ${atual ? "" : "opacity-60"}`} style={{ height: h }} />
+                      <span className={`cascata-y-baixo w-full max-w-[60px] rounded-b-[4px] ${cor} ${atual ? "" : "opacity-60"}`} style={{ height: h, ...cascata(i, pontos.length, 250) }} />
                       <span className="valor mt-1 text-[12px] font-bold text-estouro">−{inteiro.format(Math.round(-v / 100))}</span>
                     </>
                   )}
