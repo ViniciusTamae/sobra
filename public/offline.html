@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#F6F1E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1916" media="(prefers-color-scheme: dark)">
+<title>Sem conexão · Sobra</title>
+<script>
+  // Mesmo tema do app (Ajustes → Aparência), antes de pintar.
+  (function(){try{var t=localStorage.getItem('sobra-tema')||'auto';var m=matchMedia('(prefers-color-scheme: dark)').matches;if(t==='escuro'||(t==='auto'&&m))document.documentElement.classList.add('dark')}catch(e){}})();
+</script>
+<style>
+  :root { --bg:#F6F1E8; --fg:#1A1916; --muted:#5E584D; --field:#EDE6D9; }
+  .dark { --bg:#1A1916; --fg:#F3EEE4; --muted:#ADA698; --field:#24221E; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--fg); font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         display: grid; place-items: center; padding: 40px 24px; -webkit-font-smoothing: antialiased; }
+  main { width: 100%; max-width: 420px; text-align: center; }
+  .logo { font-weight: 900; font-size: 22px; letter-spacing: -0.02em; margin-bottom: 40px; }
+  .icone { width: 96px; height: 96px; margin: 0 auto; border-radius: 50%; background: var(--field); display: grid; place-items: center; }
+  h1 { margin: 32px 0 0; font-size: 40px; font-weight: 900; letter-spacing: -0.03em; line-height: 1; font-stretch: 85%; }
+  p { margin: 12px 0 0; font-size: 16px; line-height: 1.6; color: var(--muted); }
+  button { margin-top: 32px; min-height: 48px; width: 100%; border: 0; border-radius: 8px; background: var(--fg); color: var(--bg);
+           font: inherit; font-size: 16px; font-weight: 700; padding: 0 24px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+  #ainda { min-height: 20px; margin-top: 16px; font-size: 14px; font-weight: 600; color: var(--fg); }
+  @media (min-width: 760px) { h1 { font-size: 48px; } button { width: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo">sobra</div>
+  <div class="icone">
+    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5"/><path d="M5 12.5a10 10 0 0 1 3.4-2.2M19 12.5a10 10 0 0 0-2.6-1.8"/>
+      <path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="0.9" fill="currentColor" stroke="none"/><path d="M3 3l18 18"/>
+    </svg>
+  </div>
+  <h1>Sem conexão</h1>
+  <p>Parece que a internet caiu. Seus dados continuam guardados com segurança; quando a conexão voltar, o Sobra abre sozinho.</p>
+  <button type="button" id="tentar">Tentar de novo</button>
+  <div id="ainda" role="status"></div>
+</main>
+<script>
+  var b = document.getElementById('tentar'), s = document.getElementById('ainda');
+  function tentar() {
+    b.disabled = true; b.textContent = 'Verificando…'; s.textContent = '';
+    fetch('/manifest.webmanifest?t=' + Date.now(), { cache: 'no-store' })
+      .then(function () { location.reload(); })
+      .catch(function () { s.textContent = 'Ainda sem internet. Confira o Wi-Fi ou os dados móveis.'; })
+      .finally(function () { b.disabled = false; b.textContent = 'Tentar de novo'; });
+  }
+  b.addEventListener('click', tentar);
+  addEventListener('online', function () { location.reload(); });
+</script>
+</body>
+</html>
