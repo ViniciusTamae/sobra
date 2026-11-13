@@ -9,6 +9,7 @@ import { dataCurta, reais } from "@/lib/format";
 import { descricaoCurta } from "@/lib/padrao";
 import { Dialogo } from "./Dialogo";
 import { TrocarCategoria, type OpcaoCategoria } from "./TrocarCategoria";
+import { semMovimento } from "@/components/NumeroAnimado";
 
 /** Bloco "Para revisar" (computador): gastos sem categoria, com escolha em um clique. A IA (Parte 4) vai preencher o palpite. */
 export function ParaRevisar({
@@ -26,6 +27,12 @@ export function ParaRevisar({
   const [aberta, setAberta] = useState<Transacao | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [pedindo, setPedindo] = useState(false);
+  const [saindo, setSaindo] = useState<number | null>(null);
+  /** O item resolvido desliza e encolhe; depois a lista recarrega sem ele. */
+  function sair(id: number) {
+    setSaindo(id);
+    setTimeout(() => router.refresh(), semMovimento() ? 0 : 420);
+  }
   // Só o que pode ir para a IA: gastos sem categoria que não são Pix/transferência para pessoas.
   const semPalpite = pendentes.filter((t) => t.categoriaId === null && t.valorCentavos < 0 && !ehTransferencia(t.descricaoOriginal)).length;
   const nomeDe = (id: number | null) => categorias.find((c) => c.id === id)?.nome ?? "";
@@ -39,7 +46,8 @@ export function ParaRevisar({
       body: JSON.stringify({ categoriaId: t.categoriaId, criarRegra: { padrao: sugerirPadrao(t.descricaoOriginal) } }),
     });
     setAviso(res.ok ? `Confirmado: ${nomeDe(t.categoriaId)}. Regra criada para os próximos.` : "Não deu para confirmar. Tente de novo.");
-    router.refresh();
+    if (res.ok) sair(t.id);
+    else router.refresh();
   }
 
   async function pedirPalpites() {
@@ -62,7 +70,10 @@ export function ParaRevisar({
     <section className="rounded-painel bg-revisar p-5" aria-labelledby="revisar">
       <div className="flex items-center justify-between">
         <h2 id="revisar" className="text-[17px] font-bold">Para revisar</h2>
-        <span className="grid size-7 place-items-center rounded-full bg-texto text-[13px] font-bold text-fundo">{pendentes.length}</span>
+        {/* key = número: quando muda, o contador pulsa */}
+        <span key={pendentes.length} data-contador-revisar className="pop grid size-7 place-items-center rounded-full bg-texto text-[13px] font-bold text-fundo">
+          {pendentes.length}
+        </span>
       </div>
       <p className="mt-1 border-b border-revisar-linha pb-3 text-[13px] text-apagado">
         {pendentes.length > 0 ? "A IA chutou a categoria (ou não soube). Confirme ou troque com um clique; 'usar sempre' vale para as próximas importações." : "Tudo categorizado neste mês."}
@@ -75,7 +86,8 @@ export function ParaRevisar({
       {aviso && <p role="status" className="mt-3 text-[13px] font-semibold">{aviso}</p>}
       <ul>
         {pendentes.slice(0, 6).map((t) => (
-          <li key={t.id} className="border-b border-revisar-linha py-3 last:border-0">
+          <li key={t.id} data-saindo={saindo === t.id ? "sim" : undefined} className="recolher border-b border-revisar-linha last:border-0">
+            <div className="py-3">
             <div className="flex justify-between gap-3 text-[14px]">
               <span className="min-w-0 truncate font-bold uppercase" title={t.descricaoOriginal}>{descricaoCurta(t.descricaoOriginal)}</span>
               <span className="valor shrink-0 font-bold">{reais(t.valorCentavos)}</span>
@@ -96,6 +108,7 @@ export function ParaRevisar({
                 </button>
               </span>
             </div>
+            </div>
           </li>
         ))}
       </ul>
@@ -115,9 +128,12 @@ export function ParaRevisar({
               palpite={aberta.precisaRevisao ? { alternativas: aberta.alternativasIA, confianca: aberta.confiancaIA } : undefined}
               iaLigada={iaLigada}
               categorias={categorias}
+              atualizar={false}
               aoTerminar={(m) => {
+                const id = aberta.id;
                 setAberta(null);
                 setAviso(m);
+                sair(id);
               }}
             />
           </>

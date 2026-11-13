@@ -102,6 +102,7 @@ export function TrocarCategoria({
   iaLigada = false,
   categorias,
   aoTerminar,
+  atualizar = true,
 }: {
   transacaoId: number;
   descricao: string;
@@ -112,6 +113,8 @@ export function TrocarCategoria({
   iaLigada?: boolean;
   categorias: OpcaoCategoria[];
   aoTerminar: (mensagem: string) => void;
+  /** false: quem chamou recarrega a lista (ex.: depois de animar a saída do item). */
+  atualizar?: boolean;
 }) {
   const router = useRouter();
   const [escolhida, setEscolhida] = useState<number | null>(categoriaAtual);
@@ -177,7 +180,7 @@ export function TrocarCategoria({
         ? `Agora em ${nome}. Regra criada${aplicadaEm > 0 ? ` e aplicada em mais ${aplicadaEm} gasto${aplicadaEm > 1 ? "s" : ""}` : ""}.`
         : `Agora em ${nome}.`,
     );
-    router.refresh();
+    if (atualizar) router.refresh();
   }
 
   return (

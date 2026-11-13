@@ -63,7 +63,14 @@ export function MonthPicker({ mes, meses }: { mes: string; meses: string[] }) {
   const idPainel = useId();
   const comDados = new Set(meses);
 
+  useEffect(() => {
+    const id = window.setTimeout(() => delete document.documentElement.dataset.direcaoMes, 400);
+    return () => window.clearTimeout(id);
+  }, [mes]);
+
   function ir(novo: string) {
+    // Direção da troca: o nome do mês novo entra do lado da seta (CSS .nome-do-mes)
+    document.documentElement.dataset.direcaoMes = novo > mes ? "proximo" : novo < mes ? "anterior" : "";
     const p = new URLSearchParams(params);
     p.set("mes", novo);
     p.delete("categoria");
@@ -148,8 +155,8 @@ export function MonthPicker({ mes, meses }: { mes: string; meses: string[] }) {
         aria-label={`Mês: ${nomeMes(mes)}. Escolher outro mês`}
         className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[17px] font-bold ${aberto ? "bg-campo" : "hover:bg-campo"}`}
       >
-        <span className="min-[760px]:hidden">{nomeMes(mes, true)}</span>
-        <span className="hidden min-[760px]:inline">{nomeMes(mes)}</span>
+        <span className="nome-do-mes inline-block min-[760px]:hidden">{nomeMes(mes, true)}</span>
+        <span className="nome-do-mes hidden min-[760px]:inline-block">{nomeMes(mes)}</span>
         <svg
           width="12"
           height="12"

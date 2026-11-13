@@ -35,15 +35,32 @@ export function SemConexao() {
   const online = useSyncExternalStore(assinar, () => navigator.onLine, () => true);
   const [tentando, setTentando] = useState(false);
   const [ainda, setAinda] = useState(false);
+  const [voltou, setVoltou] = useState(false);
 
-  // Só quando a internet VOLTA (evento "online"): atualiza o que estava na tela. Nunca ao abrir a página.
+  // Só quando a internet VOLTA (evento "online"): atualiza o que estava na tela e mostra a faixa. Nunca ao abrir a página.
   useEffect(() => {
-    const voltou = () => router.refresh();
-    window.addEventListener("online", voltou);
-    return () => window.removeEventListener("online", voltou);
+    let id = 0;
+    const aoVoltar = () => {
+      router.refresh();
+      setVoltou(true);
+      window.clearTimeout(id);
+      id = window.setTimeout(() => setVoltou(false), 2700);
+    };
+    window.addEventListener("online", aoVoltar);
+    return () => {
+      window.removeEventListener("online", aoVoltar);
+      window.clearTimeout(id);
+    };
   }, [router]);
 
-  if (online) return null;
+  if (online) {
+    if (!voltou) return null;
+    return (
+      <p role="status" className="faixa-volta fixed inset-x-0 top-0 z-[100] bg-texto px-5 py-3 text-center text-[15px] font-bold text-fundo">
+        Conexão de volta
+      </p>
+    );
+  }
 
   async function tentar() {
     setTentando(true);

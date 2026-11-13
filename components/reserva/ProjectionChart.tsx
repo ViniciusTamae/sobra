@@ -58,7 +58,7 @@ export function ProjectionChart() {
                     {milCurto(p.centavos)}
                   </span>
                 )}
-                <span className={`cascata-y block w-full rounded-t-[3px] ${cor}`} style={{ height: h, ...cascata(i, pontos.length, 200) }} />
+                <span className={`cascata-y block w-full rounded-t-[3px] transition-[height] duration-500 ease-[cubic-bezier(.2,.7,.2,1)] ${cor}`} style={{ height: h, ...cascata(i, pontos.length, 200) }} />
                 <span className="absolute inset-x-0 text-center text-[12px] whitespace-nowrap text-apagado" style={{ top: ALTURA + 8 }}>
                   {mesCurto(p.mes)}
                   {p.mes.endsWith("-01") && i !== 0 && <span className="block text-[10px]">{p.mes.slice(0, 4)}</span>}

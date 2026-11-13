@@ -101,3 +101,128 @@ test("com 'reduzir movimento' os números aparecem prontos, sem contar", async (
     .toBe(final);
   expect([...vistos].filter((t) => t !== final && t !== "R$ 0")).toEqual([]);
 });
+
+// ---- Etapa B: resposta às ações ----
+
+const lista = (page: Page, isMobile: boolean) => (isMobile ? page.locator("section[aria-label]") : page.locator("table"));
+
+test("Gastos: excluir faz a linha sair (desliza e encolhe) antes de sumir; trocar a categoria dá um 'pop' na cor", async ({ page, isMobile }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importar(page, "nubank-exemplo.csv");
+  await page.goto("/gastos?mes=2026-10");
+  const detalhes = page.getByRole("dialog", { name: "Detalhes do gasto" });
+
+  // Trocar a categoria do Drogasil para Mercado: a bolinha nova entra com "pop"
+  await lista(page, isMobile).getByText("Drogasil").filter({ visible: true }).first().click();
+  await detalhes.getByRole("button", { name: "Mercado" }).click();
+  await detalhes.getByRole("button", { name: "Salvar categoria" }).click();
+  await expect(detalhes).toBeHidden();
+  await expect(page.locator('[data-mudou="sim"]').filter({ visible: true })).toHaveCount(1);
+  await expect(page.locator('[data-mudou="sim"].pop').filter({ visible: true })).toHaveCount(1);
+
+  // Excluir o Drogasil: a linha fica marcada saindo e depois some
+  await lista(page, isMobile).getByText("Drogasil").filter({ visible: true }).first().click();
+  await detalhes.getByRole("button", { name: "Excluir" }).click();
+  await detalhes.getByRole("button", { name: "Excluir de vez" }).click();
+  await expect(page.locator('[data-saindo="sim"]').filter({ visible: true })).toHaveCount(1);
+  await expect(lista(page, isMobile).getByText("Drogasil").filter({ visible: true })).toHaveCount(0);
+});
+
+test("Para revisar (computador): o item resolvido sai e o contador desce", async ({ page, isMobile }) => {
+  test.skip(isMobile, "o bloco Para revisar é do computador");
+  await entrar(page, EMAIL_TESTE);
+  await importar(page, "nubank-exemplo.csv");
+  await importar(page, "nubank-conta-exemplo.csv");
+  await page.goto("/gastos?mes=2026-10");
+  const revisar = page.getByRole("region", { name: "Para revisar" });
+  const contador = revisar.locator("[data-contador-revisar]");
+  const antes = Number(await contador.textContent());
+  test.skip(antes === 0, "sem gastos para revisar nos exemplos");
+
+  await revisar.getByRole("button", { name: /^(escolher|outra)…$/ }).first().click();
+  const d = page.getByRole("dialog", { name: "Escolher categoria" });
+  await d.locator('button[aria-pressed="false"]').first().click(); // qualquer categoria
+  await d.getByRole("button", { name: "Salvar categoria" }).click();
+  await expect(revisar.locator('li[data-saindo="sim"]')).toHaveCount(1);
+  await expect(contador).toHaveText(String(antes - 1));
+  await expect(contador).toHaveClass(/\bpop\b/);
+});
+
+test("Importar: o ✓ se desenha e o número de importadas conta até o total", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importar(page, "nubank-exemplo.csv");
+  const status = page.getByRole("status");
+  await expect(status.locator("path.desenhar")).toHaveCount(1);
+  await expect(status).toContainText(/\d+ transações importadas\./);
+  const final = await status.locator("[data-valor-final]").getAttribute("data-valor-final");
+  await expect(status.locator("[data-valor-final]")).toHaveText(final!);
+});
+
+test("Reserva: depois de um aporte o guardado conta do valor antigo até o novo (não volta a zero); blocos e barras mudam deslizando", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importar(page, "nubank-exemplo.csv");
+  await page.request.post("/api/reserva/posicoes", { data: { nome: "Caixinha Exemplo", liquidez: "imediata", status: "aplicado", saldoCentavos: 300000 } });
+  await page.goto("/reserva");
+  const guardado = page.getByRole("main").getByRole("region", { name: "Guardado" }).locator("[data-valor-final]").first();
+  await expect(guardado).toHaveText("R$ 3.000");
+
+  // Transições de tamanho (em vez de pular)
+  const transicao = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).transitionProperty);
+  expect(await transicao('[role="img"][aria-label^="Reserva cobre"] .cascata-y')).toContain("height");
+
+  await page.getByRole("main").getByRole("button", { name: "Registrar aporte" }).filter({ visible: true }).click();
+  const d = page.getByRole("dialog", { name: "Registrar aporte" });
+  await d.getByLabel("Valor (R$)").fill("1.000");
+  const vistos: number[] = [];
+  await d.getByRole("button", { name: "Salvar aporte" }).click();
+  await expect
+    .poll(async () => {
+      const t = (await guardado.textContent()) ?? "";
+      vistos.push(Number(t.replace(/\D/g, "")));
+      return t;
+    }, { intervals: [25] })
+    .toBe("R$ 4.000");
+  expect(Math.min(...vistos)).toBeGreaterThanOrEqual(3000);
+});
+
+// ---- Etapa D: detalhes pequenos ----
+
+test("seletor de mês: o nome entra do lado da seta clicada", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importar(page, "nubank-exemplo.csv");
+  await page.goto("/gastos?mes=2026-10");
+  const nome = page.locator(".nome-do-mes").filter({ visible: true });
+
+  await page.getByRole("button", { name: /^Próximo mês:/ }).first().click();
+  await expect(page).toHaveURL(/mes=2026-11/);
+  expect(await page.evaluate(() => document.documentElement.dataset.direcaoMes)).toBe("proximo");
+  expect(await nome.evaluate((e) => getComputedStyle(e).animationName)).toBe("sobra-mes-da-direita");
+
+  await page.getByRole("button", { name: /^Mês anterior:/ }).first().click();
+  await expect(page).toHaveURL(/mes=2026-10/);
+  expect(await nome.evaluate((e) => getComputedStyle(e).animationName)).toBe("sobra-mes-da-esquerda");
+  // Depois de entrar, a direção é esquecida (outra tela não anima à toa)
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.direcaoMes ?? null)).toBeNull();
+});
+
+test("meta batida: os blocos dão um pulso só", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importar(page, "nubank-exemplo.csv");
+  await page.request.post("/api/reserva/posicoes", { data: { nome: "Caixinha Exemplo", liquidez: "imediata", status: "aplicado", saldoCentavos: 9_000_000 } });
+  await page.goto("/reserva");
+  const blocos = page.getByRole("main").getByRole("img", { name: /^Reserva cobre/ });
+  await expect(blocos).toHaveClass(/\bpulso-unico\b/);
+  expect(await blocos.evaluate((e) => getComputedStyle(e).animationIterationCount)).toBe("1");
+});
+
+test("internet volta: a faixa 'Conexão de volta' desce e some sozinha", async ({ page, context }) => {
+  await entrar(page, EMAIL_TESTE);
+  await page.goto("/ajustes");
+  await context.setOffline(true);
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await context.setOffline(false);
+  const faixa = page.getByRole("status").filter({ hasText: "Conexão de volta" });
+  await expect(faixa).toBeVisible();
+  await expect(faixa).toHaveClass(/\bfaixa-volta\b/);
+  await expect(faixa).toHaveCount(0, { timeout: 5000 });
+});

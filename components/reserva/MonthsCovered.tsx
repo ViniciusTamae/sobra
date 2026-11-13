@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { cascata } from "@/components/cascata";
 import { NumeroAnimado } from "@/components/NumeroAnimado";
 import { preenchimentoBlocos, reaisTruncados, umaCasaDecimal } from "@/lib/reserva";
@@ -21,11 +22,17 @@ export function MonthsCovered({ mesesCobertos, mesesReserva, custoFixoMensal }: 
           </p>
         )}
       </div>
-      <div role="img" aria-label={`Reserva cobre ${n} de ${mesesReserva} meses`} className="mt-3 flex gap-2">
+      <div
+        role="img"
+        aria-label={`Reserva cobre ${n} de ${mesesReserva} meses`}
+        // Meta batida: um pulso depois que o último bloco enche
+        className={`mt-3 flex gap-2 ${mesesCobertos >= mesesReserva && mesesReserva > 0 ? "pulso-unico" : ""}`}
+        style={{ "--atraso": `${Math.min(1800, mesesReserva * 280) + 100}ms` } as CSSProperties}
+      >
         {blocos.map((f, i) => (
           <div key={i} className="min-w-0 flex-1">
             <div className="flex h-8 items-end overflow-hidden rounded-[5px] bg-vazio min-[760px]:h-16">
-              <div className="cascata-y w-full bg-reserva" style={{ height: `${f * 100}%`, ...cascata(i, blocos.length, 280) }} />
+              <div className="cascata-y w-full bg-reserva transition-[height] duration-700 ease-[cubic-bezier(.2,.7,.2,1)]" style={{ height: `${f * 100}%`, ...cascata(i, blocos.length, 280) }} />
             </div>
             <p className="mt-1.5 text-center text-[12px] text-apagado">
               {i + 1}º<span className="hidden min-[760px]:inline"> mês</span>

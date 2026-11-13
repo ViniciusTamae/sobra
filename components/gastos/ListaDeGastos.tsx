@@ -1,6 +1,6 @@
 "use client";
 
-import { NumeroAnimado } from "@/components/NumeroAnimado";
+import { NumeroAnimado, semMovimento } from "@/components/NumeroAnimado";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Transacao } from "@/lib/transacoes";
@@ -70,6 +70,10 @@ export function ListaDeGastos({
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [salvandoFixo, setSalvandoFixo] = useState(false);
+  // Resposta às ações: linha que sai antes de sumir; cor que troca com um "pop" quando a categoria muda
+  const [saindo, setSaindo] = useState<number | null>(null);
+  const [mudou, setMudou] = useState<{ id: number; de: number | null } | null>(null);
+  const pop = (t: Transacao) => (mudou && mudou.id === t.id && mudou.de !== t.categoriaId ? "pop" : "");
 
   function abrir(t: Transacao) {
     setAviso(null);
@@ -85,8 +89,10 @@ export function ListaDeGastos({
     setExcluindo(false);
     if (res.status === 401) return router.push("/entrar?next=/gastos");
     if (!res.ok && res.status !== 404) return setErro("Não deu para excluir. Tente de novo.");
+    const id = aberta.id;
     setAberta(null);
-    router.refresh();
+    setSaindo(id); // a linha desliza e encolhe; depois a lista recarrega sem ela
+    setTimeout(() => router.refresh(), semMovimento() ? 0 : 420);
   }
 
   async function alternarFixo() {
@@ -205,9 +211,15 @@ export function ListaDeGastos({
               </div>
               <ul>
                 {lista.map((t) => (
-                  <li key={t.id} className={`border-b border-linha ${(!t.categoriaId || t.precisaRevisao) && !t.ignorarNoTotal ? "bg-revisar -mx-5 px-5" : ""}`}>
+                  <li
+                    key={t.id}
+                    data-saindo={saindo === t.id ? "sim" : undefined}
+                    className={`recolher border-b border-linha ${(!t.categoriaId || t.precisaRevisao) && !t.ignorarNoTotal ? "bg-revisar -mx-5 px-5" : ""}`}
+                  >
                     <button type="button" onClick={() => abrir(t)} className="flex w-full items-center gap-4 py-4 text-left">
-                      <CategoryDot cor={cor(t)} tamanho={14} />
+                      <span key={String(t.categoriaId)} data-mudou={pop(t) ? "sim" : undefined} className={`inline-flex ${pop(t)}`}>
+                        <CategoryDot cor={cor(t)} tamanho={14} />
+                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[16px] font-semibold uppercase" title={t.descricaoOriginal}>{descricaoCurta(t.descricaoOriginal)}</span>
                         <span className="block text-[14px] text-apagado">
@@ -251,7 +263,8 @@ export function ListaDeGastos({
             <tr
               key={t.id}
               onClick={() => abrir(t)}
-              className={`cursor-pointer border-b border-linha hover:bg-campo ${(!t.categoriaId || t.precisaRevisao) && !t.ignorarNoTotal ? "bg-revisar" : ""}`}
+              data-saindo={saindo === t.id ? "sim" : undefined}
+              className={`cursor-pointer border-b border-linha hover:bg-campo ${saindo === t.id ? "sair" : ""} ${(!t.categoriaId || t.precisaRevisao) && !t.ignorarNoTotal ? "bg-revisar" : ""}`}
             >
               <td className="valor py-3.5 pr-3 pl-4 text-apagado">{dataCurta(t.data)}</td>
               <td className="py-3.5 pr-4" title={t.descricaoOriginal}>
@@ -261,7 +274,9 @@ export function ListaDeGastos({
               </td>
               <td className="py-3.5 pr-4">
                 <span className="flex min-w-0 items-center gap-2">
-                  <CategoryDot cor={cor(t)} />
+                  <span key={String(t.categoriaId)} data-mudou={pop(t) ? "sim" : undefined} className={`inline-flex ${pop(t)}`}>
+                    <CategoryDot cor={cor(t)} />
+                  </span>
                   <span className="min-w-0 truncate">
                     <NomeCategoria t={t} />
                   </span>
@@ -342,6 +357,7 @@ export function ListaDeGastos({
                   iaLigada={iaLigada}
                   categorias={categorias}
                   aoTerminar={(m) => {
+                    setMudou({ id: aberta.id, de: aberta.categoriaId });
                     setAberta(null);
                     setAviso(m);
                   }}

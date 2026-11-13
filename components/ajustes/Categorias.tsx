@@ -51,7 +51,7 @@ function BarraOrcamento({ c, i = 0, total = 0 }: { c: LinhaCategoria; i?: number
   return (
     <div>
       <div className="h-[7px] overflow-hidden rounded-full bg-vazio" role="img" aria-label={`${pct}% do orçamento`}>
-        <div className="cascata-x h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: estourou ? "var(--over)" : c.cor, ...cascata(i, total, 250) }} />
+        <div className="cascata-x h-full rounded-full transition-[width] duration-700 ease-[cubic-bezier(.2,.7,.2,1)]" style={{ width: `${Math.min(100, pct)}%`, background: estourou ? "var(--over)" : c.cor, ...cascata(i, total, 250) }} />
       </div>
       <p className={`mt-1 text-[12px] ${estourou ? "font-bold text-estouro" : "text-apagado"}`}>
         {reaisInteiros(c.gastoMesCentavos)} · {pct}%{estourou && ` — passou ${reaisInteiros(c.gastoMesCentavos - c.orcamentoCentavos)}`}

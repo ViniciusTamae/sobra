@@ -58,7 +58,7 @@ export function PositionsList({ posicoes }: { posicoes: Posicao[] }) {
             .map((p, i, todas) => (
               <span
                 key={p.id}
-                className={`cascata-x h-full rounded-[3px] ${p.status === "a_aplicar" ? "border-2 border-dashed border-tracejado" : ""}`}
+                className={`cascata-x h-full rounded-[3px] transition-[flex-grow] duration-700 ease-[cubic-bezier(.2,.7,.2,1)] ${p.status === "a_aplicar" ? "border-2 border-dashed border-tracejado" : ""}`}
                 style={{ flexGrow: p.saldoCentavos, flexBasis: 0, background: p.status === "a_aplicar" ? undefined : p.cor, ...cascata(i, todas.length, 400) }}
               />
             ))}

@@ -250,8 +250,19 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
 
           {concluido && (
             <div role="status" className="rounded-painel bg-campo p-5">
-              <p className="text-[20px] font-bold">
-                {concluido.inseridas === 0 ? "Nada novo: tudo já estava no Sobra." : `${plural(concluido.inseridas, "transação importada", "transações importadas")}.`}
+              <p className="flex items-center gap-2.5 text-[20px] font-bold">
+                {concluido.inseridas > 0 && (
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-positivo">
+                    <path className="desenhar" d="M4 12.5l5 5L20 6.5" />
+                  </svg>
+                )}
+                {concluido.inseridas === 0 ? (
+                  "Nada novo: tudo já estava no Sobra."
+                ) : (
+                  <span>
+                    <NumeroAnimado valor={concluido.inseridas} formato="inteiro" duracao={700} /> {concluido.inseridas === 1 ? "transação importada" : "transações importadas"}.
+                  </span>
+                )}
               </p>
               {concluido.ia && (
                 <p className="mt-1 text-[14px] text-apagado">
