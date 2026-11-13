@@ -11,7 +11,7 @@ export function SegmentedBar({
   const total = partes.reduce((s, p) => s + p.valor, 0);
   if (total <= 0) return null;
   return (
-    <div role="img" aria-label={rotulo} className="flex w-full gap-[2px] overflow-hidden rounded-[6px]" style={{ height: altura }}>
+    <div role="img" aria-label={rotulo} className="animar-barra flex w-full gap-[2px] overflow-hidden rounded-[6px]" style={{ height: altura }}>
       {partes
         .filter((p) => p.valor > 0)
         .map((p) => (

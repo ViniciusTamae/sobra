@@ -645,6 +645,9 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Aba Gastos tem 3 visões (lib/visoes.ts): gastos (só saídas; filtro cartão/conta), entradas, extrato da conta. Reserva automática: guardado = ponto de partida + aplicações − resgates depois da data dele (lib/configuracoes.ts).
 - IA (Parte 4): lib/ai.ts (Workers AI), lib/privacidade.ts (o que pode sair: nunca Pix para pessoas), lib/categorize.ts, lib/dica.ts (números conferidos contra o resumo). Testes nunca chamam IA real: e2e usa tests/e2e/ia-falsa.mjs.
 - Gasto fixo: categoria fixa OU marcado pela descrição (lib/fixos.ts, tabela fixos, padrão cifrado; conferido na leitura, vale para os iguais e os próximos). Entra no fixo vs. variável e na meta da reserva (metrics.ehFixo).
+- Telas abrem no mês de hoje (hojeSP); ?mes= escolhe outro. Menu lateral: bolinha fixa (●) ou solta (○: some e abre ao passar o mouse na borda) — <html data-menu="solto">, variante Tailwind menu-solto; Ajustes e Sair no pé.
+- Movimento: globals.css (animar-entrada no app/(app)/template.tsx, animar-barra, diálogos com @starting-style, linha da aba com scale-x); tudo some com prefers-reduced-motion.
+- Offline: components/SemConexao.tsx + public/sw.js (cacheia SÓ /offline.html, nunca dados).
 - Cada categoria tem cor única (índice categorias_cor_unica); paleta em lib/cores.ts, igual à migration 0004.
 - Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
 - Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.

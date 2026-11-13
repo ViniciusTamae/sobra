@@ -3,6 +3,9 @@
 /* Tema escuro pela classe .dark no <html> (definida pelo script de tema no layout). */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Menu lateral solto (some e abre ao passar o mouse na borda): <html data-menu="solto"> (ver app/layout.tsx). */
+@custom-variant menu-solto (&:where([data-menu="solto"] *));
+
 /* Tokens do estilo Feira (docs/SPEC.md, "Tokens de design"). */
 :root {
   --bg: #F6F1E8;      --fg: #1A1916;      --muted: #5E584D;
@@ -84,5 +87,57 @@
   }
   .valor {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Movimento. Curto e discreto; some com "reduzir movimento" do sistema.
+   --------------------------------------------------------------------------- */
+@keyframes sobra-entrar {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sobra-crescer-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@layer components {
+  .animar-entrada { animation: sobra-entrar 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .animar-barra { transform-origin: left; animation: sobra-crescer-x 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+}
+
+@layer base {
+  /* Cor, fundo e borda mudam com transição; botões afundam de leve ao toque. */
+  a, button, [role="switch"], summary {
+    transition-property: color, background-color, border-color, opacity, box-shadow, transform;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+  button:not(:disabled):active { transform: scale(0.97); }
+}
+
+/* Janelas (Dialogo): no celular sobem de baixo; no computador aparecem com zoom suave. */
+dialog {
+  transition: opacity 0.22s ease-out, transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1), overlay 0.28s allow-discrete, display 0.28s allow-discrete;
+}
+dialog::backdrop { transition: background-color 0.28s ease-out, overlay 0.28s allow-discrete, display 0.28s allow-discrete; }
+@starting-style {
+  dialog[open] { opacity: 0; transform: translateY(48px); }
+  dialog[open]::backdrop { background-color: rgb(0 0 0 / 0); }
+}
+@media (min-width: 760px) {
+  @starting-style {
+    dialog[open] { opacity: 0; transform: translateY(8px) scale(0.97); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

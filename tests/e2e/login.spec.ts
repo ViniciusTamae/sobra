@@ -54,7 +54,9 @@ test("o link do e-mail também entra", async ({ page }) => {
   const { link } = await pedirCodigo(page, EMAIL_TESTE);
   await page.goto(link);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Mês" })).toBeVisible();
+  // Tela inicial (abre no mês de hoje: com ou sem dados nele)
+  await expect(page.getByRole("link", { name: "Mês" }).filter({ visible: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("trocar e-mail volta para o primeiro passo", async ({ page }) => {

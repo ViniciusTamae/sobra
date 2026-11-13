@@ -20,13 +20,16 @@ export function BottomNav() {
               <Link
                 href={aba.href}
                 aria-current={ativa ? "page" : undefined}
-                className={`flex min-h-16 items-center justify-center text-[15px] ${
-                  ativa
-                    ? "font-bold text-texto underline decoration-2 underline-offset-[8px]"
-                    : "text-apagado"
-                }`}
+                className={`flex min-h-16 items-center justify-center text-[15px] transition-colors duration-200 ${ativa ? "font-bold text-texto" : "text-apagado"}`}
               >
-                {aba.label}
+                <span className="relative">
+                  {aba.label}
+                  {/* Linha embaixo do nome: cresce do centro ao ficar ativa */}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -bottom-2 left-0 h-[2px] w-full rounded-full bg-texto transition-transform duration-300 ease-[cubic-bezier(.2,.7,.2,1)] ${ativa ? "scale-x-100" : "scale-x-0"}`}
+                  />
+                </span>
               </Link>
             </li>
           );
