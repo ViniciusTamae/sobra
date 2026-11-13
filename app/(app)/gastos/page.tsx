@@ -145,6 +145,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
   const daVisao = filtrarVisao(doMes, visao, conta);
   const lista = aplicarFiltro(daVisao, f);
   const opcoesCategoria = categorias.map(({ id, nome, cor }) => ({ id, nome, cor }));
+  const comIA = iaLigada();
   const opcoes = (xs: { id: number; nome: string }[]) => xs.map(({ id, nome }) => ({ id, nome }));
 
   // "Para revisar": só o que é da visão (gastos sem categoria; nas entradas, entradas sem categoria).
@@ -237,18 +238,18 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
               )}
               {doCartao.length > 0 && (
                 <SecaoRecolhivel id="cartao" titulo="Cartão de crédito" detalhe={detalheCartao(doCartao, fatura)} total={saiu(doCartao)}>
-                  <ListaDeGastos transacoes={doCartao} categorias={opcoesCategoria} />
+                  <ListaDeGastos transacoes={doCartao} categorias={opcoesCategoria} iaLigada={comIA} />
                 </SecaoRecolhivel>
               )}
               {daConta.length > 0 && (
                 <SecaoRecolhivel id="conta" titulo="Conta · débito, Pix e dinheiro" detalhe={`movimentos ${periodo(daConta)}`} total={saiu(daConta)}>
-                  <ListaDeGastos transacoes={daConta} categorias={opcoesCategoria} />
+                  <ListaDeGastos transacoes={daConta} categorias={opcoesCategoria} iaLigada={comIA} />
                 </SecaoRecolhivel>
               )}
               {lista.length === 0 && <ListaDeGastos transacoes={[]} categorias={opcoesCategoria} />}
             </>
           ) : (
-            <ListaDeGastos transacoes={lista} categorias={opcoesCategoria} vazio={visao === "entradas" ? "Nenhuma entrada aqui." : "Nenhum movimento da conta neste mês. Importe o extrato da conta."} />
+            <ListaDeGastos transacoes={lista} categorias={opcoesCategoria} iaLigada={comIA} vazio={visao === "entradas" ? "Nenhuma entrada aqui." : "Nenhum movimento da conta neste mês. Importe o extrato da conta."} />
           )}
         </div>
 
@@ -314,7 +315,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
 
           {visao !== "extrato" && (
             <div className="mt-6 border-t border-linha pt-6">
-              <ParaRevisar pendentes={pendentes} categorias={opcoesCategoria} mes={mes} iaLigada={visao === "gastos" && iaLigada()} />
+              <ParaRevisar pendentes={pendentes} categorias={opcoesCategoria} mes={mes} iaLigada={visao === "gastos" && comIA} />
             </div>
           )}
         </aside>

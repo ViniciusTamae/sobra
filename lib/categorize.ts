@@ -102,3 +102,29 @@ async function exemplosDoUsuario(): Promise<ExemploIA[]> {
   }
   return exemplos;
 }
+
+export type Sugestao =
+  | { ok: true; categoriaId: number; confianca: number; alternativas: number[] }
+  | { ok: false; motivo: "desligada" | "privacidade" | "sem-resposta" | "nao-encontrada" | "erro"; mensagem: string };
+
+/**
+ * "Perguntar à IA" sobre UM gasto: devolve o palpite sem gravar nada (quem decide é você).
+ * Respeita a mesma regra de privacidade: Pix/transferência para pessoas não vai para a IA.
+ */
+export async function sugerirParaTransacao(id: number): Promise<Sugestao> {
+  if (!iaLigada()) return { ok: false, motivo: "desligada", mensagem: "IA não configurada." };
+  const [t] = await db()<{ descricao_original_cifrada: string }[]>`select descricao_original_cifrada from transacoes where id = ${id}`;
+  if (!t) return { ok: false, motivo: "nao-encontrada", mensagem: "Gasto não encontrado." };
+  const d = descricaoParaIA(decifrar(t.descricao_original_cifrada, CTX_DESCRICAO));
+  if (!d) return { ok: false, motivo: "privacidade", mensagem: "Pix e transferências para pessoas não vão para a IA." };
+
+  const categorias = await db()<CategoriaIA[]>`select id, nome, tipo from categorias order by ordem, nome`;
+  try {
+    const bruto = await gerarJson(montarPedidoCategorizacao([d], categorias, await exemplosDoUsuario()), SCHEMA_CATEGORIZACAO, { maxTokens: 300 });
+    const [p] = interpretarCategorizacao(bruto, 1, categorias);
+    if (!p) return { ok: false, motivo: "sem-resposta", mensagem: "A IA não soube sugerir uma categoria." };
+    return { ok: true, categoriaId: p.categoriaId, confianca: p.confianca, alternativas: p.alternativas };
+  } catch (e) {
+    return { ok: false, motivo: "erro", mensagem: e instanceof ErroIA ? e.message : "A IA falhou." };
+  }
+}

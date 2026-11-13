@@ -113,6 +113,7 @@ export function ParaRevisar({
               descricao={aberta.descricaoOriginal}
               categoriaAtual={aberta.precisaRevisao ? aberta.categoriaId : null}
               palpite={aberta.precisaRevisao ? { alternativas: aberta.alternativasIA, confianca: aberta.confiancaIA } : undefined}
+              iaLigada={iaLigada}
               categorias={categorias}
               aoTerminar={(m) => {
                 setAberta(null);

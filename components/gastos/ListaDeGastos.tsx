@@ -29,7 +29,17 @@ function cor(t: Transacao) {
 }
 
 /** Lista por dia (celular) e tabela (computador). Tocar num gasto abre os detalhes: categoria e Excluir. */
-export function ListaDeGastos({ transacoes, categorias, vazio = "Nenhum gasto aqui." }: { transacoes: Transacao[]; categorias: OpcaoCategoria[]; vazio?: string }) {
+export function ListaDeGastos({
+  transacoes,
+  categorias,
+  vazio = "Nenhum gasto aqui.",
+  iaLigada = false,
+}: {
+  transacoes: Transacao[];
+  categorias: OpcaoCategoria[];
+  vazio?: string;
+  iaLigada?: boolean;
+}) {
   const router = useRouter();
   const [aberta, setAberta] = useState<Transacao | null>(null);
   const [confirmar, setConfirmar] = useState(false);
@@ -182,6 +192,7 @@ export function ListaDeGastos({ transacoes, categorias, vazio = "Nenhum gasto aq
                   descricao={aberta.descricaoOriginal}
                   categoriaAtual={aberta.categoriaId}
                   palpite={aberta.precisaRevisao ? { alternativas: aberta.alternativasIA, confianca: aberta.confiancaIA } : undefined}
+                  iaLigada={iaLigada}
                   categorias={categorias}
                   aoTerminar={(m) => {
                     setAberta(null);

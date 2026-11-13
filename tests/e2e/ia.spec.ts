@@ -73,3 +73,33 @@ test("'Pedir palpites à IA' conta só o que pode ir para a IA", async ({ page, 
   await expect(revisar.getByRole("button", { name: "Pedir palpites à IA (2)" })).toBeVisible();
   await expect(revisar.getByRole("button", { name: "outra…" })).toHaveCount(0);
 });
+
+test("'Perguntar à IA' em qualquer gasto de loja: sugere sem mudar nada; Pix para pessoa não tem o botão", async ({ page, isMobile }) => {
+  await entrar(page, EMAIL_TESTE);
+  for (const f of ["nubank-exemplo.csv", "nubank-conta-longo.csv"]) {
+    await page.goto("/importar");
+    await page.getByLabel("Arquivo do extrato").setInputFiles(path.resolve("tests/fixtures", f));
+    await page.getByRole("button", { name: /^Importar \d+ gastos?$/ }).click();
+    await expect(page.getByRole("status")).toBeVisible();
+  }
+  await page.goto("/gastos?mes=2026-10");
+  const lista = isMobile ? page.locator("section[aria-label]") : page.locator("table");
+
+  // Netflix já está em Assinaturas (regra). Perguntar à IA mostra a sugestão sem gravar.
+  await lista.getByText("Netflix.com").filter({ visible: true }).first().click();
+  const detalhes = page.getByRole("dialog", { name: "Detalhes do gasto" });
+  await detalhes.getByRole("button", { name: "Perguntar à IA" }).click();
+  await expect(detalhes.getByRole("status")).toContainText("A IA sugere Assinaturas (95% de certeza)");
+  await expect(detalhes.getByRole("button", { name: /Assinaturas.*IA/ })).toHaveAttribute("aria-pressed", "true");
+  await detalhes.getByRole("button", { name: "Fechar" }).click();
+  const netflix = (await (await page.request.get("/api/transacoes?mes=2026-10&busca=netflix")).json()).transacoes[0];
+  expect(netflix.origem).toBe("regra"); // nada foi gravado
+
+  // Pix para pessoa: sem o botão (nunca vai para a IA)
+  await lista.getByText(/Pix para Fulano Exemplo/i).filter({ visible: true }).first().click();
+  await expect(detalhes.getByRole("button", { name: "Perguntar à IA" })).toHaveCount(0);
+  // E a rota também recusa, mesmo chamada direto
+  const pix = (await (await page.request.get("/api/transacoes?mes=2026-10&busca=fulano")).json()).transacoes[0];
+  const r = await (await page.request.post(`/api/transacoes/${pix.id}/sugestao`)).json();
+  expect(r).toMatchObject({ ok: false, motivo: "privacidade" });
+});

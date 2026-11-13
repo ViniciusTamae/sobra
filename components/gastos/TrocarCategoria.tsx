@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { sugerirPadrao } from "@/lib/padrao";
 import { CORES, primeiraCorLivre } from "@/lib/cores";
+import { ehTransferencia } from "@/lib/privacidade";
 
 export type OpcaoCategoria = { id: number; nome: string; cor: string };
 
@@ -98,6 +99,7 @@ export function TrocarCategoria({
   descricao,
   categoriaAtual,
   palpite,
+  iaLigada = false,
   categorias,
   aoTerminar,
 }: {
@@ -106,13 +108,38 @@ export function TrocarCategoria({
   categoriaAtual: number | null;
   /** Gasto com palpite da IA: categoriaAtual é o palpite; aqui vêm as alternativas e a confiança. */
   palpite?: { alternativas: number[]; confianca: number | null };
+  /** Mostra "Perguntar à IA" (só para gastos que podem ir para a IA: nunca Pix para pessoas). */
+  iaLigada?: boolean;
   categorias: OpcaoCategoria[];
   aoTerminar: (mensagem: string) => void;
 }) {
   const router = useRouter();
   const [escolhida, setEscolhida] = useState<number | null>(categoriaAtual);
   const [usarSempre, setUsarSempre] = useState(categoriaAtual === null || palpite !== undefined);
-  const sugeridas = palpite && categoriaAtual !== null ? [categoriaAtual, ...palpite.alternativas.filter((a) => a !== categoriaAtual)] : [];
+  // Palpite: o que veio da importação (palpite + categoriaAtual) ou o que você pediu agora ("Perguntar à IA").
+  const [perguntado, setPerguntado] = useState<{ categoriaId: number; confianca: number; alternativas: number[] } | null>(null);
+  const [perguntando, setPerguntando] = useState(false);
+  const [respostaIA, setRespostaIA] = useState<string | null>(null);
+  const atualPalpite = perguntado ?? (palpite && categoriaAtual !== null ? { categoriaId: categoriaAtual, confianca: palpite.confianca ?? 0, alternativas: palpite.alternativas } : null);
+  const sugeridas = atualPalpite ? [atualPalpite.categoriaId, ...atualPalpite.alternativas.filter((a) => a !== atualPalpite.categoriaId)] : [];
+  const podePerguntar = iaLigada && !ehTransferencia(descricao);
+
+  async function perguntarIA() {
+    setPerguntando(true);
+    setRespostaIA(null);
+    const res = await fetch(`/api/transacoes/${transacaoId}/sugestao`, { method: "POST" });
+    setPerguntando(false);
+    if (res.status === 401) return router.push("/entrar?next=/gastos");
+    const s = (await res.json().catch(() => null)) as
+      | { ok: true; categoriaId: number; confianca: number; alternativas: number[] }
+      | { ok: false; mensagem: string }
+      | null;
+    if (!s || !s.ok) return setRespostaIA(s?.mensagem ?? "A IA não respondeu agora.");
+    setPerguntado(s);
+    setEscolhida(s.categoriaId);
+    const nome = categorias.find((c) => c.id === s.categoriaId)?.nome ?? "";
+    setRespostaIA(`A IA sugere ${nome} (${Math.round(s.confianca * 100)}% de certeza). Clique em "Salvar categoria" para aplicar.`);
+  }
   const [verTodas, setVerTodas] = useState(sugeridas.length === 0);
   const [padrao, setPadrao] = useState(() => sugerirPadrao(descricao));
   const [salvando, setSalvando] = useState(false);
@@ -157,9 +184,25 @@ export function TrocarCategoria({
     <div>
       <fieldset>
         <legend className="mb-2 text-[14px] font-bold">Categoria</legend>
-        {palpite && (
+        {palpite && !perguntado && (
           <p className="mb-2 text-[13px] text-apagado">
             A IA chutou a categoria{palpite.confianca !== null ? ` (${Math.round(palpite.confianca * 100)}% de certeza)` : ""}. Confirme ou troque.
+          </p>
+        )}
+        {podePerguntar && !palpite && (
+          <button
+            type="button"
+            onClick={() => void perguntarIA()}
+            disabled={perguntando}
+            className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-campo border-[1.5px] border-texto px-4 text-[14px] font-bold disabled:opacity-60"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9z" /></svg>
+            {perguntando ? "A IA está pensando…" : "Perguntar à IA"}
+          </button>
+        )}
+        {respostaIA && (
+          <p role="status" className="mb-3 rounded-campo bg-campo px-3 py-2 text-[13px] font-semibold">
+            {respostaIA}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -177,6 +220,9 @@ export function TrocarCategoria({
               >
                 <span className="size-2.5 rounded-[2px]" style={{ background: c.cor }} aria-hidden="true" />
                 {c.nome}
+                {atualPalpite?.categoriaId === c.id && (
+                  <span className={`rounded-[3px] px-1 text-[10px] font-extrabold tracking-[0.06em] ${ativo ? "bg-fundo text-texto" : "bg-texto text-fundo"}`}>IA</span>
+                )}
                 {ativo && <span aria-hidden="true">✓</span>}
               </button>
             );

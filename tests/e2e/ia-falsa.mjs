@@ -1,6 +1,6 @@
 // IA FALSA para os testes ponta a ponta: responde como a API do Cloudflare Workers AI,
 // de forma previsível. Nunca usada fora dos testes (o app só fala com ela via CLOUDFLARE_AI_BASE_URL).
-//   Categorização: "LOJA DO ZE" → Lazer com 55% (vira palpite para revisar); "PASSAGENS EXEMPLO" → Lazer 90%.
+//   Categorização: "LOJA DO ZE" → Lazer 55% (palpite); "PASSAGENS EXEMPLO" → Lazer 90%; "NETFLIX" → Assinaturas 95%.
 //   Dica do mês: um texto sem números (passa na checagem de números inventados).
 import http from "node:http";
 
@@ -29,6 +29,7 @@ http
           if (!m) continue;
           if (/LOJA DO ZE/.test(m[2])) itens.push({ i: Number(m[1]), categoria: "Lazer", confianca: 0.55, alternativas: ["Compras", "Outros"] });
           if (/PASSAGENS EXEMPLO/.test(m[2])) itens.push({ i: Number(m[1]), categoria: "Lazer", confianca: 0.9 });
+          if (/NETFLIX/.test(m[2])) itens.push({ i: Number(m[1]), categoria: "Assinaturas", confianca: 0.95, alternativas: ["Lazer"] });
         }
         resposta = { itens };
       } else {
