@@ -12,7 +12,11 @@ import "server-only";
  * Toda falha vira ErroIA; quem chama cai num caminho sem IA e o app continua funcionando.
  */
 
-export const MODELO_PADRAO = "@cf/meta/llama-3.1-8b-instruct";
+/**
+ * 70B: testado com descrições reais de lojas brasileiras, acertou onde o 8B errou com 100% de
+ * certeza (ex.: posto → Mercado, Netflix → Lazer). Gasta mais cota, mas o volume é pequeno.
+ */
+export const MODELO_PADRAO = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
 export class ErroIA extends Error {
   constructor(

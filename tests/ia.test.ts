@@ -106,7 +106,7 @@ describe("cliente Workers AI (fetch simulado)", () => {
     vi.stubGlobal("fetch", f);
     expect(await gerarJson(msgs, { type: "object" })).toEqual({ itens: [] });
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("https://api.cloudflare.com/client/v4/accounts/conta-teste/ai/run/@cf/meta/llama-3.1-8b-instruct");
+    expect(url).toBe("https://api.cloudflare.com/client/v4/accounts/conta-teste/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast");
     expect((init.headers as Record<string, string>).Authorization).toBe("Bearer token-teste");
     expect(JSON.parse(init.body as string)).toMatchObject({ messages: msgs, response_format: { type: "json_schema", json_schema: { type: "object" } } });
   });

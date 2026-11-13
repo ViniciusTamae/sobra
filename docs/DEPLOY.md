@@ -66,7 +66,7 @@ Sem isso o Sobra funciona normalmente: os gastos que as regras não pegam ficam 
 1. Crie uma conta em cloudflare.com (o plano grátis tem cota diária de IA).
 2. **Account ID:** no painel, em *Workers & Pages* (lado direito) → copie.
 3. **Token:** *My Profile → API Tokens → Create Token → Custom token*, permissões **Workers AI – Read** e **Workers AI – Edit**. Guarde no gerenciador de senhas.
-4. Cadastre na Vercel (Sensitive) e no `.env.local`: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` e, se quiser trocar o modelo, `AI_MODEL` (padrão `@cf/meta/llama-3.1-8b-instruct`).
+4. Cadastre na Vercel (Sensitive) e no `.env.local`: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` e, se quiser trocar o modelo, `AI_MODEL` (padrão `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, que acertou bem mais que o 8B nos testes).
 
 O que vai para a IA: descrições de estabelecimentos (ex.: "IFOOD - NUPAY") e o resumo do mês já calculado. **Nunca** vão Pix/transferências para pessoas (nome, CPF, banco, conta) nem o seu e-mail.
 

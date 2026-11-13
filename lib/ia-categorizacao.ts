@@ -44,6 +44,8 @@ export function montarPedidoCategorizacao(descricoes: string[], categorias: Cate
         "Você classifica gastos (cartão de crédito e débito) de uma pessoa no Brasil. " +
         "Para cada descrição, escolha UMA categoria da lista, escrita exatamente como aparece. " +
         "Dê a confiança entre 0 e 1 (1 = certeza). Se não souber, use \"Outros\" com confiança baixa. " +
+        "Se o nome não deixar claro que tipo de estabelecimento é (ex.: só um nome próprio ou um código), " +
+        "dê confiança de no máximo 0,5: a pessoa vai confirmar. " +
         "Dê também até 2 alternativas da lista. Use o número do item em \"i\". Responda só com JSON.",
     },
     {
