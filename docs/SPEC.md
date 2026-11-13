@@ -643,6 +643,7 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Métricas (lib/metrics.ts): entrou = positivos da CONTA; estorno no cartão abate gasto; ignorar_no_total fora de tudo. Mês = transacoes.mes_referencia (cartão: mês do vencimento da fatura), nunca o mês de transacoes.data. Migrations novas sempre em arquivo novo (0002, 0003…): o banco local tem dados reais.
 - Fora dos totais (ignorar_no_total): pagamento de fatura e movimentos de investimento (Aplicação/Resgate RDB, caixinha) — lib/parse/normalize.ts ehMovimentoInvestimento. Reimportar corrige linhas antigas sem tirar a categoria escolhida.
 - Aba Gastos tem 3 visões (lib/visoes.ts): gastos (só saídas; filtro cartão/conta), entradas, extrato da conta. Reserva automática: guardado = ponto de partida + aplicações − resgates depois da data dele (lib/configuracoes.ts).
+- IA (Parte 4): lib/ai.ts (Workers AI), lib/privacidade.ts (o que pode sair: nunca Pix para pessoas), lib/categorize.ts, lib/dica.ts (números conferidos contra o resumo). Testes nunca chamam IA real: e2e usa tests/e2e/ia-falsa.mjs.
 - Cada categoria tem cor única (índice categorias_cor_unica); paleta em lib/cores.ts, igual à migration 0004.
 - Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
 - Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.
@@ -803,6 +804,8 @@ Dentro de uma Parte, dá para pedir uma etapa por vez (ex.: “faça só a etapa
 **Pronto quando:** mudar fixo/variável recalcula a meta na hora; com 3+ meses os gráficos batem com `/api/resumo`; o Sobra abre como app no celular; o CSV exportado abre no Excel. **Pare aqui.**
 
 **Como a Parte 5 foi feita (12/11/2026):** a IA (Parte 4) ficou para depois, então a **troca manual de categoria com "usar sempre"** (`PATCH /api/transacoes/:id`, `GET/DELETE /api/regras`) entrou aqui; quando a IA vier, ela só preenche o palpite no mesmo bloco "Para revisar". O gráfico "Quanto sobrou por mês" é feito em HTML/CSS (sem Recharts). A aparência fica no `localStorage` do aparelho (`sobra-tema`). Orçamentos são gravados cifrados. O CSV usa `;`, vírgula decimal e BOM (abre no Excel em português) e protege contra fórmula (CSV injection). A acessibilidade é verificada com axe nos testes ponta a ponta.
+
+**Como a Parte 4 foi feita (13/11/2026):** Cloudflare Workers AI pela API REST (`lib/ai.ts`, modelo `@cf/meta/llama-3.1-8b-instruct`, saída em JSON schema). **Privacidade:** `lib/privacidade.ts` decide o que sai do servidor — só descrições de estabelecimento e o resumo agregado; Pix/transferências para pessoas nunca vão. **Categorização:** depois de gravar a importação (fora da transação), em lotes de 25, com até 15 exemplos seus; confiança < 0,7 fica como palpite em "Para revisar" (✓ confirma com um clique e cria a regra; "outra…" troca). **Dica:** `POST /api/analise` manda só o resumo; cada número do texto é conferido contra ele (até R$ 1 de arredondamento; contagens até 12); se a IA inventar número ou falhar, aparece a dica do app. Guardada cifrada em `analises` e reaproveitada até o resumo mudar. Nos testes a IA é sempre simulada (fetch simulado na integração; servidor "IA falsa" no e2e).
 
 ### Parte 6 — Atualização automática (opcional)
 

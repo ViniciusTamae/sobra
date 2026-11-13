@@ -87,7 +87,8 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<"lendo" | "importando" | null>(null);
-  const [concluido, setConcluido] = useState<{ inseridas: number; mesCorrigido: number; foraDoTotal: number; mes: string } | null>(null);
+  type ResultadoIA = { categorizadas: number; paraRevisar: number; naoEnviadas: number; erro?: string } | null;
+  const [concluido, setConcluido] = useState<{ inseridas: number; mesCorrigido: number; foraDoTotal: number; mes: string; ia: ResultadoIA } | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [verTodos, setVerTodos] = useState(false);
   const [arrastando, setArrastando] = useState(false);
@@ -138,10 +139,10 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
     setOcupado("importando");
     setErro(null);
     try {
-      const r = await postar<{ inseridas: number; mesCorrigido: number; foraDoTotal: number }>("/api/importar", payload(leitura));
+      const r = await postar<{ inseridas: number; mesCorrigido: number; foraDoTotal: number; ia: ResultadoIA }>("/api/importar", payload(leitura));
       // Fatura do cartão conta no mês do vencimento; extrato, no mês da transação mais recente.
       const mes = leitura.r.vencimento?.slice(0, 7) ?? leitura.r.transacoes.reduce((m, t) => (t.data > m ? t.data : m), "").slice(0, 7);
-      setConcluido({ inseridas: r.inseridas, mesCorrigido: r.mesCorrigido, foraDoTotal: r.foraDoTotal, mes });
+      setConcluido({ inseridas: r.inseridas, mesCorrigido: r.mesCorrigido, foraDoTotal: r.foraDoTotal, mes, ia: r.ia });
       setLeitura(null);
       setPrevia(null);
       router.refresh();
@@ -251,6 +252,14 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
               <p className="text-[20px] font-bold">
                 {concluido.inseridas === 0 ? "Nada novo: tudo já estava no Sobra." : `${plural(concluido.inseridas, "transação importada", "transações importadas")}.`}
               </p>
+              {concluido.ia && (
+                <p className="mt-1 text-[14px] text-apagado">
+                  {concluido.ia.erro
+                    ? "A IA não respondeu agora: o que as regras não pegaram ficou sem categoria."
+                    : `IA: ${concluido.ia.categorizadas} categorizados e ${concluido.ia.paraRevisar} com palpite para confirmar em Gastos.`}
+                  {concluido.ia.naoEnviadas > 0 && ` ${concluido.ia.naoEnviadas} Pix para pessoas não vão para a IA (privacidade).`}
+                </p>
+              )}
               {concluido.foraDoTotal > 0 && (
                 <p className="mt-1 text-[14px] text-apagado">
                   {plural(concluido.foraDoTotal, "linha que já existia passou", "linhas que já existiam passaram")} a ficar fora do total (investimento ou pagamento de fatura).

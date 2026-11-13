@@ -20,6 +20,7 @@ function NomeCategoria({ t, convite = false }: { t: Transacao; convite?: boolean
     return <span className="text-apagado">Pagamento da fatura</span>;
   }
   if (!t.categoriaNome) return <span className="font-semibold text-texto">Sem categoria{convite && " — tocar para escolher"}</span>;
+  if (t.precisaRevisao) return <span className="font-semibold text-texto">{t.categoriaNome}? <span className="font-normal text-apagado">· palpite da IA</span></span>;
   return <>{t.categoriaNome}</>;
 }
 
@@ -80,7 +81,7 @@ export function ListaDeGastos({ transacoes, categorias, vazio = "Nenhum gasto aq
               </div>
               <ul>
                 {lista.map((t) => (
-                  <li key={t.id} className={`border-b border-linha ${!t.categoriaId && !t.ignorarNoTotal ? "bg-revisar -mx-5 px-5" : ""}`}>
+                  <li key={t.id} className={`border-b border-linha ${(!t.categoriaId || t.precisaRevisao) && !t.ignorarNoTotal ? "bg-revisar -mx-5 px-5" : ""}`}>
                     <button type="button" onClick={() => abrir(t)} className="flex w-full items-center gap-4 py-4 text-left">
                       <CategoryDot cor={cor(t)} tamanho={14} />
                       <span className="min-w-0 flex-1">
@@ -126,7 +127,7 @@ export function ListaDeGastos({ transacoes, categorias, vazio = "Nenhum gasto aq
             <tr
               key={t.id}
               onClick={() => abrir(t)}
-              className={`cursor-pointer border-b border-linha hover:bg-campo ${!t.categoriaId && !t.ignorarNoTotal ? "bg-revisar" : ""}`}
+              className={`cursor-pointer border-b border-linha hover:bg-campo ${(!t.categoriaId || t.precisaRevisao) && !t.ignorarNoTotal ? "bg-revisar" : ""}`}
             >
               <td className="valor py-3.5 pr-3 pl-4 text-apagado">{dataCurta(t.data)}</td>
               <td className="py-3.5 pr-4" title={t.descricaoOriginal}>
@@ -180,6 +181,7 @@ export function ListaDeGastos({ transacoes, categorias, vazio = "Nenhum gasto aq
                   transacaoId={aberta.id}
                   descricao={aberta.descricaoOriginal}
                   categoriaAtual={aberta.categoriaId}
+                  palpite={aberta.precisaRevisao ? { alternativas: aberta.alternativasIA, confianca: aberta.confiancaIA } : undefined}
                   categorias={categorias}
                   aoTerminar={(m) => {
                     setAberta(null);

@@ -59,6 +59,17 @@ Guarde o resultado **no seu gerenciador de senhas** (Bitwarden, 1Password…) co
   - `https://*-<seu-usuario>.vercel.app/auth/callback` (previews dos pull requests)
   - `http://localhost:3000/auth/callback` (desenvolvimento)
 
+## 4b. IA (Cloudflare Workers AI), opcional
+
+Sem isso o Sobra funciona normalmente: os gastos que as regras não pegam ficam "sem categoria" e a dica do mês é a do próprio app.
+
+1. Crie uma conta em cloudflare.com (o plano grátis tem cota diária de IA).
+2. **Account ID:** no painel, em *Workers & Pages* (lado direito) → copie.
+3. **Token:** *My Profile → API Tokens → Create Token → Custom token*, permissões **Workers AI – Read** e **Workers AI – Edit**. Guarde no gerenciador de senhas.
+4. Cadastre na Vercel (Sensitive) e no `.env.local`: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` e, se quiser trocar o modelo, `AI_MODEL` (padrão `@cf/meta/llama-3.1-8b-instruct`).
+
+O que vai para a IA: descrições de estabelecimentos (ex.: "IFOOD - NUPAY") e o resumo do mês já calculado. **Nunca** vão Pix/transferências para pessoas (nome, CPF, banco, conta) nem o seu e-mail.
+
 ## 5. Vercel
 
 1. Em vercel.com → **Add New → Project**, importe o repositório `sobra` do GitHub. O framework é detectado (Next.js).
@@ -70,6 +81,7 @@ Guarde o resultado **no seu gerenciador de senhas** (Bitwarden, 1Password…) co
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | chave anon/publishable | não |
    | `DATABASE_URL` | URL do pooler com `sobra_app` (passo 2.7) | **sim** |
    | `DATA_ENCRYPTION_KEY` | a chave do passo 1 | **sim** |
+   | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` | passo 4b (opcional) | **sim** (o token) |
 
 3. Node.js: o `package.json` pede Node 24 (`engines`).
 4. Faça o deploy e abra `https://<seu-app>.vercel.app`: deve ir direto para `/entrar`.

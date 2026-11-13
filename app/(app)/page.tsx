@@ -5,6 +5,7 @@ import { MonthPicker } from "@/components/MonthPicker";
 import { SegmentedBar } from "@/components/SegmentedBar";
 import { ReservaBloco } from "@/components/mes/ReservaBloco";
 import { SobraPorMes } from "@/components/mes/SobraPorMes";
+import { DicaDoMes } from "@/components/mes/DicaDoMes";
 import { dataCurta, hojeSP, nomeMes, reaisInteiros, valor } from "@/lib/format";
 import { descricaoCurta } from "@/lib/padrao";
 import { mesesComDados } from "@/lib/transacoes";
@@ -111,6 +112,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
         {/* Coluna direita (2/5): reserva e dica (Parte 4) */}
         <div className="min-w-0 flex-[2_1_300px] border-t border-linha pt-8 min-[760px]:border-0 min-[760px]:pt-0">
           <ReservaBloco reserva={r.reserva} mesesReserva={r.mesesReserva} baseData={r.reservaBaseData} movimento={r.movimentoReservaCentavos} />
+          <DicaDoMes key={mes} mes={mes} />
         </div>
       </div>
 

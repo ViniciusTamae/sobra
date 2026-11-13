@@ -70,7 +70,7 @@ test("gastos: total, filtro, busca, lançar na mão e excluir", async ({ page, i
   await expect(lista.getByText("Fiap")).toHaveCount(0);
 
   // Sem categoria
-  await page.getByRole("group", { name: "Filtrar por categoria" }).getByRole("button", { name: "Sem categoria" }).click();
+  await page.getByRole("group", { name: "Filtrar por categoria" }).getByRole("button", { name: "Para revisar" }).click();
   await expect(page).toHaveURL(/categoria=sem/);
   await expect(lista.getByText("Pag*Loja do Ze").first()).toBeVisible();
   await page.getByRole("group", { name: "Filtrar por categoria" }).getByRole("button", { name: "Todos" }).click();
@@ -133,7 +133,7 @@ test("clicar em filtros e digitar rápido não desfaz o clique", async ({ page, 
   await page.goto("/gastos?mes=2026-10");
   const chips = page.getByRole("group", { name: "Filtrar por categoria" });
   // Sem esperar a navegação entre as ações:
-  await chips.getByRole("button", { name: "Sem categoria" }).click();
+  await chips.getByRole("button", { name: "Para revisar" }).click();
   await chips.getByRole("button", { name: "Todos" }).click();
   await page.getByPlaceholder("Buscar por descrição").fill("uber");
 

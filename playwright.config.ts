@@ -5,6 +5,7 @@ import { EMAIL_TESTE } from "./tests/e2e/constantes";
 
 export { EMAIL_TESTE };
 const PORTA = 3100;
+export const PORTA_IA = 3199;
 const sb = localSupabase();
 // Banco de testes (recriado no global setup); chave de criptografia descartável por execução.
 const DATABASE_URL = urlAppTeste();
@@ -33,17 +34,29 @@ export default defineConfig({
       use: { browserName: "chromium", viewport: { width: 1440, height: 900 } },
     },
   ],
-  webServer: {
-    // No CI roda o build de produção; localmente, o servidor de desenvolvimento.
-    command: process.env.CI ? `npx next start -p ${PORTA}` : `npx next dev -p ${PORTA}`,
-    url: `http://localhost:${PORTA}/entrar`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: {
-      NEXT_PUBLIC_SUPABASE_URL: sb.url,
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: sb.anonKey,
-      DATABASE_URL,
-      DATA_ENCRYPTION_KEY,
+  webServer: [
+    {
+      // IA falsa (formato do Cloudflare Workers AI): os testes nunca chamam a IA de verdade.
+      command: `node tests/e2e/ia-falsa.mjs`,
+      url: `http://localhost:${PORTA_IA}/__pedidos`,
+      reuseExistingServer: false,
+      env: { PORTA_IA_FALSA: String(PORTA_IA) },
     },
-  },
+    {
+      // No CI roda o build de produção; localmente, o servidor de desenvolvimento.
+      command: process.env.CI ? `npx next start -p ${PORTA}` : `npx next dev -p ${PORTA}`,
+      url: `http://localhost:${PORTA}/entrar`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        NEXT_PUBLIC_SUPABASE_URL: sb.url,
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: sb.anonKey,
+        DATABASE_URL,
+        DATA_ENCRYPTION_KEY,
+        CLOUDFLARE_ACCOUNT_ID: "conta-de-teste",
+        CLOUDFLARE_AI_TOKEN: "token-de-teste",
+        CLOUDFLARE_AI_BASE_URL: `http://localhost:${PORTA_IA}`,
+      },
+    },
+  ],
 });

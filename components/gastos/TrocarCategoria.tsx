@@ -97,24 +97,36 @@ export function TrocarCategoria({
   transacaoId,
   descricao,
   categoriaAtual,
+  palpite,
   categorias,
   aoTerminar,
 }: {
   transacaoId: number;
   descricao: string;
   categoriaAtual: number | null;
+  /** Gasto com palpite da IA: categoriaAtual é o palpite; aqui vêm as alternativas e a confiança. */
+  palpite?: { alternativas: number[]; confianca: number | null };
   categorias: OpcaoCategoria[];
   aoTerminar: (mensagem: string) => void;
 }) {
   const router = useRouter();
   const [escolhida, setEscolhida] = useState<number | null>(categoriaAtual);
-  const [usarSempre, setUsarSempre] = useState(categoriaAtual === null);
+  const [usarSempre, setUsarSempre] = useState(categoriaAtual === null || palpite !== undefined);
+  const sugeridas = palpite && categoriaAtual !== null ? [categoriaAtual, ...palpite.alternativas.filter((a) => a !== categoriaAtual)] : [];
+  const [verTodas, setVerTodas] = useState(sugeridas.length === 0);
   const [padrao, setPadrao] = useState(() => sugerirPadrao(descricao));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [criadas, setCriadas] = useState<OpcaoCategoria[]>([]);
   const [criando, setCriando] = useState(false);
-  const opcoes = [...categorias, ...criadas.filter((c) => !categorias.some((x) => x.id === c.id))];
+  const todas = [...categorias, ...criadas.filter((c) => !categorias.some((x) => x.id === c.id))];
+  // Com palpite: sugeridas primeiro (palpite, alternativas); o resto aparece em "outra…".
+  const opcoes = verTodas
+    ? [...sugeridas.map((id) => todas.find((c) => c.id === id)).filter((c): c is OpcaoCategoria => !!c), ...todas.filter((c) => !sugeridas.includes(c.id))]
+    : [
+        ...sugeridas.map((id) => todas.find((c) => c.id === id)).filter((c): c is OpcaoCategoria => !!c),
+        ...criadas.filter((c) => !sugeridas.includes(c.id)), // criada agora aparece mesmo no modo "só sugestões"
+      ];
 
   async function salvar() {
     if (escolhida === null) return setErro("Escolha uma categoria.");
@@ -132,7 +144,7 @@ export function TrocarCategoria({
       return setErro(j.erro ? `Não deu para salvar: ${j.erro}.` : "Não deu para salvar. Tente de novo.");
     }
     const { aplicadaEm } = (await res.json()) as { aplicadaEm: number };
-    const nome = opcoes.find((c) => c.id === escolhida)?.nome ?? "";
+    const nome = todas.find((c) => c.id === escolhida)?.nome ?? "";
     aoTerminar(
       usarSempre
         ? `Agora em ${nome}. Regra criada${aplicadaEm > 0 ? ` e aplicada em mais ${aplicadaEm} gasto${aplicadaEm > 1 ? "s" : ""}` : ""}.`
@@ -145,6 +157,11 @@ export function TrocarCategoria({
     <div>
       <fieldset>
         <legend className="mb-2 text-[14px] font-bold">Categoria</legend>
+        {palpite && (
+          <p className="mb-2 text-[13px] text-apagado">
+            A IA chutou a categoria{palpite.confianca !== null ? ` (${Math.round(palpite.confianca * 100)}% de certeza)` : ""}. Confirme ou troque.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           {opcoes.map((c) => {
             const ativo = escolhida === c.id;
@@ -164,6 +181,15 @@ export function TrocarCategoria({
               </button>
             );
           })}
+          {!verTodas && (
+            <button
+              type="button"
+              onClick={() => setVerTodas(true)}
+              className="inline-flex min-h-11 items-center rounded-full border border-dashed border-texto px-3.5 text-[14px] font-semibold"
+            >
+              outra…
+            </button>
+          )}
           {!criando && (
             <button
               type="button"
@@ -176,7 +202,7 @@ export function TrocarCategoria({
         </div>
         {criando && (
           <NovaCategoria
-            existentes={opcoes}
+            existentes={todas}
             aoCancelar={() => setCriando(false)}
             aoCriar={(c) => {
               setCriadas((xs) => (xs.some((x) => x.id === c.id) ? xs : [...xs, c]));

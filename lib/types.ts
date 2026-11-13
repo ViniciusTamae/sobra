@@ -39,8 +39,10 @@ export type Database = {
           criado_em: string;
           id: number;
           mes: string;
+          origem: string;
           provisorio: boolean;
           resumo_cifrado: string;
+          resumo_hash: string | null;
           texto_ia_cifrado: string;
         };
         ComputedFields: never;
@@ -48,16 +50,20 @@ export type Database = {
           criado_em?: string;
           id?: number;
           mes: string;
+          origem?: string;
           provisorio?: boolean;
           resumo_cifrado: string;
+          resumo_hash?: string | null;
           texto_ia_cifrado: string;
         };
         Update: {
           criado_em?: string;
           id?: number;
           mes?: string;
+          origem?: string;
           provisorio?: boolean;
           resumo_cifrado?: string;
+          resumo_hash?: string | null;
           texto_ia_cifrado?: string;
         };
         Relationships: [];
@@ -227,6 +233,7 @@ export type Database = {
       };
       transacoes: {
         Row: {
+          alternativas_ia: number[] | null;
           categoria_id: number | null;
           confianca_ia: number | null;
           conta_id: number;
@@ -245,6 +252,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          alternativas_ia?: number[] | null;
           categoria_id?: number | null;
           confianca_ia?: number | null;
           conta_id: number;
@@ -262,6 +270,7 @@ export type Database = {
           valor_cifrado: string;
         };
         Update: {
+          alternativas_ia?: number[] | null;
           categoria_id?: number | null;
           confianca_ia?: number | null;
           conta_id?: number;

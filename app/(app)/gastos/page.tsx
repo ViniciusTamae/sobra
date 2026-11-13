@@ -10,6 +10,7 @@ import { ParaRevisar } from "@/components/gastos/ParaRevisar";
 import { SecaoRecolhivel } from "@/components/gastos/SecaoRecolhivel";
 import { dataCurta, hojeSP, plural, reais, reaisInteiros } from "@/lib/format";
 import { faturaDoMes, type FaturaDoMes } from "@/lib/resumo";
+import { iaLigada } from "@/lib/ai";
 import { descricaoCurta } from "@/lib/padrao";
 import { filtrarVisao, resumirExtrato, VISOES, type FiltroConta, type Visao } from "@/lib/visoes";
 import {
@@ -147,13 +148,13 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
   const opcoes = (xs: { id: number; nome: string }[]) => xs.map(({ id, nome }) => ({ id, nome }));
 
   // "Para revisar": só o que é da visão (gastos sem categoria; nas entradas, entradas sem categoria).
-  const pendentes = visao === "extrato" ? [] : daVisao.filter((t) => t.categoriaId === null && !t.ignorarNoTotal);
+  const pendentes = visao === "extrato" ? [] : daVisao.filter((t) => (t.categoriaId === null || t.precisaRevisao) && !t.ignorarNoTotal);
   const semCategoria = pendentes.length;
 
   // Chips: categorias desta visão, da maior para a menor.
   const porCategoriaVisao = visao === "entradas" ? entradasPorCategoria(daVisao) : resumirFiltro(daVisao).porCategoria;
   const chips = porCategoriaVisao.filter((c) => c.categoriaId !== null).map((c) => ({ valor: String(c.categoriaId), nome: c.nome, cor: c.cor }));
-  if (semCategoria > 0) chips.push({ valor: "sem", nome: "Sem categoria", cor: "" });
+  if (semCategoria > 0) chips.push({ valor: "sem", nome: "Para revisar", cor: "" });
 
   const resumo = resumirFiltro(lista);
   const doCartao = visao === "gastos" ? lista.filter((t) => t.contaTipo === "cartao") : [];
@@ -220,7 +221,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
               <Link href={urlCom({ mes, ver: sp.ver, conta: sp.conta }, { categoria: "sem" })} className="mt-4 flex items-center gap-3 rounded-painel bg-revisar px-4 py-4 text-[15px] font-semibold">
                 <span className="rounded-[4px] bg-texto px-2 py-0.5 text-[12px] font-extrabold tracking-[0.1em] text-fundo">REVISAR</span>
                 <span className="flex-1">
-                  {plural(semCategoria, visao === "entradas" ? "entrada sem categoria" : "gasto sem categoria", visao === "entradas" ? "entradas sem categoria" : "gastos sem categoria")}
+                  {plural(semCategoria, visao === "entradas" ? "entrada para revisar" : "gasto para revisar", visao === "entradas" ? "entradas para revisar" : "gastos para revisar")}
                 </span>
                 <span aria-hidden="true">→</span>
               </Link>
@@ -313,7 +314,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
 
           {visao !== "extrato" && (
             <div className="mt-6 border-t border-linha pt-6">
-              <ParaRevisar pendentes={pendentes} categorias={opcoesCategoria} />
+              <ParaRevisar pendentes={pendentes} categorias={opcoesCategoria} mes={mes} iaLigada={visao === "gastos" && iaLigada()} />
             </div>
           )}
         </aside>

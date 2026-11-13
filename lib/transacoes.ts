@@ -26,6 +26,9 @@ export type Transacao = {
   precisaRevisao: boolean;
   ignorarNoTotal: boolean;
   origem: "regra" | "ia" | "manual";
+  /** Palpite da IA: confiança (0–1) e até 2 categorias alternativas. */
+  confiancaIA: number | null;
+  alternativasIA: number[];
 };
 
 export type Categoria = { id: number; nome: string; cor: string; tipo: "fixo" | "variavel" | "receita" };
@@ -101,12 +104,14 @@ export async function listarMeses(mesInicio: string, mesFim: string): Promise<Tr
       precisa_revisao: boolean;
       ignorar_no_total: boolean;
       origem_categoria: "regra" | "ia" | "manual";
+      confianca_ia: number | null;
+      alternativas_ia: number[] | null;
     }[]
   >`
     select t.id, to_char(t.data, 'YYYY-MM-DD') as data, t.mes_referencia, t.descricao_original_cifrada, t.descricao_cifrada, t.valor_cifrado,
            t.conta_id, c.nome as conta_nome, c.tipo as conta_tipo,
            t.categoria_id, k.nome as categoria_nome, k.cor as categoria_cor, k.tipo as categoria_tipo,
-           t.precisa_revisao, t.ignorar_no_total, t.origem_categoria
+           t.precisa_revisao, t.ignorar_no_total, t.origem_categoria, t.confianca_ia, t.alternativas_ia
       from transacoes t
       join contas c on c.id = t.conta_id
       left join categorias k on k.id = t.categoria_id
@@ -130,13 +135,15 @@ export async function listarMeses(mesInicio: string, mesFim: string): Promise<Tr
     precisaRevisao: l.precisa_revisao,
     ignorarNoTotal: l.ignorar_no_total,
     origem: l.origem_categoria,
+    confiancaIA: l.confianca_ia,
+    alternativasIA: l.alternativas_ia ?? [],
   }));
 }
 
 /** Filtro por categoria ("sem" = sem categoria) e busca na descrição. Roda no servidor, sobre dados decifrados. */
 export function aplicarFiltro(lista: Transacao[], f: Pick<FiltroTransacoes, "categoria" | "busca">): Transacao[] {
   let r = lista;
-  if (f.categoria === "sem") r = r.filter((t) => t.categoriaId === null && !t.ignorarNoTotal);
+  if (f.categoria === "sem") r = r.filter((t) => (t.categoriaId === null || t.precisaRevisao) && !t.ignorarNoTotal);
   else if (typeof f.categoria === "number") r = r.filter((t) => t.categoriaId === f.categoria);
   if (f.busca) {
     const b = normalizarDescricao(f.busca);
@@ -224,7 +231,7 @@ export async function trocarCategoria(
   return db().begin(async (tx) => {
     const sql = tx as unknown as postgres.Sql;
     const r = await sql`
-      update transacoes set categoria_id = ${t.categoriaId}, origem_categoria = 'manual', precisa_revisao = false
+      update transacoes set categoria_id = ${t.categoriaId}, origem_categoria = 'manual', precisa_revisao = false, alternativas_ia = null
        where id = ${id}`;
     if (r.count === 0) return { encontrada: false, aplicadaEm: 0 };
 
@@ -233,11 +240,11 @@ export async function trocarCategoria(
       const regraId = await salvarRegra(padrao, t.categoriaId, sql);
       // Reaplica só nos gastos ainda sem categoria (não mexe no que você já escolheu).
       const pendentes = await sql<{ id: number; descricao_cifrada: string }[]>`
-        select id, descricao_cifrada from transacoes where categoria_id is null and not ignorar_no_total`;
+        select id, descricao_cifrada from transacoes where (categoria_id is null or precisa_revisao) and not ignorar_no_total`;
       const regra = [{ id: regraId, padrao, categoriaId: t.categoriaId }];
       for (const p of pendentes) {
         if (categorizarPorRegras(decifrar(p.descricao_cifrada, CTX.descricao), regra) !== null) {
-          await sql`update transacoes set categoria_id = ${t.categoriaId}, origem_categoria = 'regra', precisa_revisao = false where id = ${p.id}`;
+          await sql`update transacoes set categoria_id = ${t.categoriaId}, origem_categoria = 'regra', precisa_revisao = false, alternativas_ia = null where id = ${p.id}`;
           aplicadaEm++;
         }
       }

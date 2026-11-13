@@ -6,6 +6,7 @@ import { cifrar, cifrarCentavos, hmac } from "@/lib/crypto";
 import { chavesDeduplicacao } from "@/lib/parse/hash";
 import { ehMovimentoInvestimento, normalizarDescricao } from "@/lib/parse/normalize";
 import { categorizarPorRegras, regrasEmUso } from "@/lib/regras";
+import { categorizarComIA, type ResultadoIA } from "@/lib/categorize";
 
 /** O que o navegador manda depois de ler o arquivo. O servidor recalcula tudo; não confia em nada além dos dados. */
 export const entradaImportacao = z.object({
@@ -114,10 +115,28 @@ export async function previaImportacao(e: EntradaImportacao): Promise<Previa> {
   };
 }
 
-/** POST /api/importar: salva só as novas, cifradas, numa transação só. */
-export async function importar(
-  e: EntradaImportacao,
-): Promise<{ importacaoId: number; inseridas: number; existiam: number; mesCorrigido: number; foraDoTotal: number }> {
+export type ResultadoImportacao = {
+  importacaoId: number;
+  inseridas: number;
+  existiam: number;
+  mesCorrigido: number;
+  foraDoTotal: number;
+  /** Palpites da IA para o que as regras não pegaram (null quando não havia nada para perguntar). */
+  ia: ResultadoIA | null;
+};
+
+/**
+ * POST /api/importar: salva só as novas, cifradas, numa transação só.
+ * Depois (fora da transação), pede à IA a categoria do que as regras não pegaram:
+ * se a IA falhar, a importação já está salva e os gastos ficam "sem categoria".
+ */
+export async function importar(e: EntradaImportacao): Promise<ResultadoImportacao> {
+  const r = await gravarImportacao(e);
+  const ia = r.inseridas > 0 ? await categorizarComIA({ importacaoId: r.importacaoId }) : null;
+  return { ...r, ia: ia && (ia.enviadas > 0 || ia.erro) ? ia : null };
+}
+
+async function gravarImportacao(e: EntradaImportacao) {
   return db().begin(async (tx) => {
     const sql = tx as unknown as postgres.Sql;
     const { contaId, investimentos, linhas } = await calcular(sql, e, true);
