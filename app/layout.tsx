@@ -30,9 +30,9 @@ export const viewport: Viewport = {
 /**
  * Aplica o tema antes da pintura para não piscar.
  * Preferência em localStorage "sobra-tema" (auto | claro | escuro); padrão: seguir o sistema.
- * Também o menu lateral solto ("sobra-menu" = solto → <html data-menu="solto">).
+ * Também o menu lateral recolhido ("sobra-menu" = fechado → <html data-menu="fechado">).
  */
-const temaScript = `(function(){try{var d=document.documentElement,m=window.matchMedia('(prefers-color-scheme: dark)');function a(){var t='auto';try{t=localStorage.getItem('sobra-tema')||'auto'}catch(e){}d.classList.toggle('dark',t==='escuro'||(t==='auto'&&m.matches))}a();m.addEventListener('change',a);try{if(localStorage.getItem('sobra-menu')==='solto')d.dataset.menu='solto'}catch(e){}}catch(e){}})()`;
+const temaScript = `(function(){try{var d=document.documentElement,m=window.matchMedia('(prefers-color-scheme: dark)');function a(){var t='auto';try{t=localStorage.getItem('sobra-tema')||'auto'}catch(e){}d.classList.toggle('dark',t==='escuro'||(t==='auto'&&m.matches))}a();m.addEventListener('change',a);try{if(localStorage.getItem('sobra-menu')==='fechado')d.dataset.menu='fechado'}catch(e){}}catch(e){}})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -2,12 +2,11 @@ import { expect, test } from "@playwright/test";
 import { EMAIL_TESTE } from "./constantes";
 import { entrar } from "./helpers";
 
-test("barra lateral: Ajustes e Sair no pé; bolinha solta o menu (abre na borda) e fixa de novo", async ({ page, isMobile }) => {
+test("barra lateral: Ajustes e Sair no pé; botão « recolhe para ícones, lembra a escolha e continua navegando", async ({ page, isMobile }) => {
   test.skip(isMobile, "barra lateral só no computador");
   await entrar(page, EMAIL_TESTE);
   await page.goto("/gastos");
-  const nav = page.getByRole("navigation", { name: "Principal" }).filter({ has: page.getByRole("link", { name: "Importar" }) }).first();
-  const titulo = page.getByRole("heading", { name: "Gastos", level: 1 });
+  const nav = page.getByRole("navigation", { name: "Principal" }).filter({ visible: true });
 
   // Ajustes e Sair juntos, no pé (bem abaixo de Importar)
   const yImportar = (await nav.getByRole("link", { name: "Importar" }).boundingBox())!.y;
@@ -16,38 +15,24 @@ test("barra lateral: Ajustes e Sair no pé; bolinha solta o menu (abre na borda)
   expect(yAjustes - yImportar).toBeGreaterThan(page.viewportSize()!.height / 2);
   expect(ySair).toBeGreaterThan(yAjustes);
 
-  // Fixo (●): o conteúdo começa depois da barra
-  const bolinha = nav.getByRole("button", { name: "Fixar menu aberto" });
-  await expect(bolinha).toHaveAttribute("aria-pressed", "true");
-  const xFixo = (await titulo.boundingBox())!.x;
-  expect(xFixo).toBeGreaterThan(200);
+  // Recolher: fica fina e o nome some (mas continua acessível)
+  await nav.getByRole("button", { name: "Recolher menu" }).click();
+  await expect(nav.getByRole("button", { name: "Abrir menu" })).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(async () => (await nav.boundingBox())!.width).toBeLessThan(90);
 
-  // Solta (○): a barra some e o conteúdo usa a tela toda
-  await bolinha.click();
-  await expect(bolinha).toHaveAttribute("aria-pressed", "false");
-  await page.mouse.move(800, 400);
-  await expect.poll(async () => (await nav.boundingBox())!.x).toBeLessThan(-150);
-  await expect.poll(async () => (await titulo.boundingBox())!.x).toBeLessThan(xFixo);
-
-  // Mouse na borda esquerda: abre por cima; tirando, fecha
-  await page.mouse.move(5, 400);
-  await expect.poll(async () => (await nav.boundingBox())!.x).toBe(0);
+  // Lembra depois de recarregar e navega pelos ícones
+  await page.reload();
+  await expect(nav.getByRole("button", { name: "Abrir menu" })).toBeVisible();
+  expect((await nav.boundingBox())!.width).toBeLessThan(90);
   await nav.getByRole("link", { name: "Mês" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page.mouse.move(900, 400);
-  await expect.poll(async () => (await nav.boundingBox())!.x).toBeLessThan(-150);
+  await expect(nav.getByRole("link", { name: "Mês" })).toHaveAttribute("aria-current", "page");
 
-  // Lembra depois de recarregar
+  // Abre de novo
+  await nav.getByRole("button", { name: "Abrir menu" }).click();
+  await expect.poll(async () => (await nav.boundingBox())!.width).toBeGreaterThan(180);
   await page.reload();
-  await expect(bolinha).toHaveAttribute("aria-pressed", "false");
-
-  // Fixa de novo
-  await page.mouse.move(5, 400);
-  await bolinha.click();
-  await page.mouse.move(900, 400);
-  await expect(bolinha).toHaveAttribute("aria-pressed", "true");
-  await page.waitForTimeout(500);
-  expect((await nav.boundingBox())!.x).toBe(0);
+  await expect(nav.getByRole("button", { name: "Recolher menu" })).toBeVisible();
 });
 
 test("linha embaixo da aba ativa é animada (e some o movimento com 'reduzir movimento')", async ({ page }) => {

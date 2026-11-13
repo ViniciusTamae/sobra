@@ -8,7 +8,7 @@ function Botao({ className, title, children }: { className: string; title?: stri
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} className={className} title={title} aria-label={children ? "Sair" : undefined}>
-      {pending ? "Saindo…" : (children ?? "Sair")}
+      {pending ? <span className="menu-fechado:sr-only">Saindo…</span> : (children ?? "Sair")}
     </button>
   );
 }

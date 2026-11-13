@@ -3,8 +3,8 @@
 /* Tema escuro pela classe .dark no <html> (definida pelo script de tema no layout). */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Menu lateral solto (some e abre ao passar o mouse na borda): <html data-menu="solto"> (ver app/layout.tsx). */
-@custom-variant menu-solto (&:where([data-menu="solto"] *));
+/* Menu lateral recolhido (faixa só com ícones): <html data-menu="fechado"> (ver app/layout.tsx). */
+@custom-variant menu-fechado (&:where([data-menu="fechado"] *));
 
 /* Tokens do estilo Feira (docs/SPEC.md, "Tokens de design"). */
 :root {
