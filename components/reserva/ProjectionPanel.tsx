@@ -3,7 +3,8 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { nomeMes } from "@/lib/format";
 import { lerValor } from "./AddContributionSheet";
-import { MESES_MAXIMOS_PROJECAO, projetar, reaisTruncados, umaCasaDecimal, type Projecao, type ResumoReserva } from "@/lib/reserva";
+import { useContagem } from "@/components/NumeroAnimado";
+import { MESES_MAXIMOS_PROJECAO, mesAno, mesMais, projetar, reaisTruncados, umaCasaDecimal, type Projecao, type ResumoReserva } from "@/lib/reserva";
 
 /** O que o painel e o gráfico precisam (sem a lista de aplicações). */
 export type DadosProjecao = Pick<
@@ -86,6 +87,14 @@ export function useSimulador(): Estado {
 
 export const metaAtingida = (d: Pick<DadosProjecao, "guardadoCentavos" | "metaCentavos">) => d.metaCentavos > 0 && d.guardadoCentavos >= d.metaCentavos;
 
+/** "jul/2027" rolando mês a mês desde hoje (e da data antiga até a nova quando o valor simulado muda). */
+function MesAnoRolando({ mesHoje, meses }: { mesHoje: string; meses: number }) {
+  const longo = meses > MESES_MAXIMOS_PROJECAO;
+  const k = useContagem(longo ? 0 : meses, { duracao: Math.min(1100, 300 + meses * 60) });
+  if (longo) return <>mais de 10 anos</>;
+  return <span data-valor-final={mesAno(mesMais(mesHoje, meses))}>{mesAno(mesMais(mesHoje, Math.round(k)))}</span>;
+}
+
 export const plMeses = (n: number) => `${n} ${n === 1 ? "mês" : "meses"}`;
 
 function AvisoProvisorio({ meses }: { meses: string[] }) {
@@ -122,7 +131,7 @@ export function ProjectionPanel() {
         <>
           <h2 id="meta-fecha" className="text-[13px] text-apagado">A meta fecha em</h2>
           <p className="num-grande mt-1 text-[64px] leading-none" aria-live="polite">
-            {projecao.meses > MESES_MAXIMOS_PROJECAO ? "mais de 10 anos" : projecao.mesAno}
+            <MesAnoRolando mesHoje={dados.mesHoje} meses={projecao.meses} />
           </p>
           <p className="mt-2 text-[13px] text-apagado">
             {noRitmo ? (

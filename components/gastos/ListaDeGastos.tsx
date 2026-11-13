@@ -1,5 +1,6 @@
 "use client";
 
+import { NumeroAnimado } from "@/components/NumeroAnimado";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Transacao } from "@/lib/transacoes";
@@ -284,7 +285,7 @@ export function ListaDeGastos({
               <p className="text-[17px] font-bold uppercase [overflow-wrap:anywhere] min-[900px]:text-[18px]">{aberta.descricaoOriginal}</p>
               <p className={`num-grande mt-3 text-[44px] min-[900px]:text-[56px] ${aberta.valorCentavos > 0 ? "text-positivo" : ""}`}>
                 {sinal(aberta)}
-                {reais(aberta.valorCentavos)}
+                <NumeroAnimado key={aberta.id} valor={Math.abs(aberta.valorCentavos)} formato="reais" duracao={700} />
               </p>
               <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2.5 text-[15px]">
                 <dt className="text-apagado">Data</dt>

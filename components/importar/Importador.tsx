@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { decodificarArquivo, ehMovimentoInvestimento, ErroFormato, faturaEstaAberta, lerExtrato, type ResultadoLeitura } from "@/lib/parse";
 import { dataCurta, hojeSP, nomeMes, plural, reais, valor } from "@/lib/format";
 import { CategoryDot } from "@/components/CategoryDot";
+import { NumeroAnimado } from "@/components/NumeroAnimado";
 import { descricaoCurta } from "@/lib/padrao";
 import type { Previa, Situacao } from "@/lib/importar";
 
@@ -302,17 +303,17 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
 
               <dl className="mt-3 grid grid-cols-3 gap-4">
                 <div>
-                  <dd className="num-grande text-[52px] text-positivo">{previa.resumo.novos}</dd>
+                  <dd className="num-grande text-[52px] text-positivo"><NumeroAnimado valor={previa.resumo.novos} formato="inteiro" duracao={600} /></dd>
                   <dt className="mt-1 text-[14px] font-semibold">
                     novos<span className="hidden min-[760px]:inline"> · {reais(previa.resumo.totalNovosCentavos)}</span>
                   </dt>
                 </div>
                 <div>
-                  <dd className="num-grande text-[52px] text-apagado">{previa.resumo.existem}</dd>
+                  <dd className="num-grande text-[52px] text-apagado"><NumeroAnimado valor={previa.resumo.existem} formato="inteiro" duracao={600} /></dd>
                   <dt className="mt-1 text-[14px] font-semibold">já existem</dt>
                 </div>
                 <div>
-                  <dd className="num-grande text-[52px]">{previa.resumo.revisar}</dd>
+                  <dd className="num-grande text-[52px]"><NumeroAnimado valor={previa.resumo.revisar} formato="inteiro" duracao={600} /></dd>
                   <dt className="mt-1 text-[14px] font-semibold">sem categoria</dt>
                 </div>
               </dl>

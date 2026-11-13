@@ -1,4 +1,5 @@
 import { cascata } from "@/components/cascata";
+import { NumeroAnimado } from "@/components/NumeroAnimado";
 import { preenchimentoBlocos, reaisTruncados, umaCasaDecimal } from "@/lib/reserva";
 
 /** Um bloco por mês de custo fixo; enche de baixo para cima (o último na proporção). */
@@ -10,7 +11,7 @@ export function MonthsCovered({ mesesCobertos, mesesReserva, custoFixoMensal }: 
     <section aria-labelledby="meses-cobertos">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="meses-cobertos" className="text-[15px] font-extrabold">
-          Cobre {n} {unidade}
+          Cobre <NumeroAnimado valor={mesesCobertos} formato="umaCasa" duracao={Math.min(1800, Math.max(1, Math.ceil(mesesCobertos)) * 280)} /> {unidade}
           <span className="hidden min-[760px]:inline"> de custo fixo</span>
         </h2>
         {custoFixoMensal > 0 && (

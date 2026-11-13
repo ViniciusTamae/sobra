@@ -107,6 +107,10 @@
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+@keyframes sobra-acender {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes sobra-crescer-y {
   from { transform: scaleY(0); }
   to { transform: scaleY(1); }
@@ -129,6 +133,13 @@
   .cascata-x { transform-origin: left; animation-name: sobra-crescer-x; }
   .cascata-y { transform-origin: bottom; animation-name: sobra-crescer-y; }
   .cascata-y-baixo { transform-origin: top; animation-name: sobra-crescer-y; }
+  /* Linha da legenda: acende quando o pedaço dela (mesmo --i/--dur) termina de crescer. */
+  .cascata-acender {
+    animation: sobra-acender 0.3s ease-out both;
+    animation-delay: calc((var(--i, 0) + 1) * var(--dur, 350ms) - 120ms);
+  }
+  /* Aparece depois que o número grande termina de contar (--atraso). */
+  .surgir-depois { animation: sobra-acender 0.35s ease-out both; animation-delay: var(--atraso, 1.1s); }
 }
 
 @layer base {

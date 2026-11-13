@@ -7,6 +7,7 @@ import { hojeSP, reais, valor } from "@/lib/format";
 import { CORES_RESERVA, detalhePosicao, type Liquidez, type Posicao } from "@/lib/reserva";
 import { lerValor } from "./AddContributionSheet";
 import { Erro, enviar } from "./campos";
+import { NumeroAnimado } from "@/components/NumeroAnimado";
 
 const CAMPO = "min-h-12 w-full rounded-campo border border-linha bg-campo px-4 text-[16px] focus:border-texto focus:outline-none";
 const RESGATES: { valor: Exclude<Liquidez, "conta_corrente">; rotulo: string }[] = [
@@ -83,7 +84,9 @@ function Conteudo({ p, posicoes, aoFechar }: { p: Posicao; posicoes: Posicao[]; 
         {p.recebeExtrato && <span className="rounded-[4px] border border-apagado px-1.5 py-0.5 text-[11px] font-extrabold tracking-[0.1em]">RECEBE O EXTRATO</span>}
       </div>
       <p className="mt-3 text-[13px] text-apagado">Saldo de hoje</p>
-      <p className="num-grande text-[44px] leading-none min-[760px]:text-[56px]">{reais(p.saldoCentavos)}</p>
+      <p className="num-grande text-[44px] leading-none min-[760px]:text-[56px]">
+        <NumeroAnimado valor={p.saldoCentavos} formato="reais" duracao={700} />
+      </p>
 
       <div className="mt-6 grid grid-cols-1 gap-x-10 gap-y-8 border-t border-linha pt-6 min-[760px]:grid-cols-2">
         {/* Esquerda: o que fazer com o dinheiro */}

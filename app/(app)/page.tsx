@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { MonthPicker } from "@/components/MonthPicker";
 import { ChaveDoMes } from "@/components/ChaveDoMes";
-import { SegmentedBar } from "@/components/SegmentedBar";
+import { NumeroAnimado } from "@/components/NumeroAnimado";
+import { BarraELegenda } from "@/components/mes/BarraELegenda";
 import { ReservaBloco } from "@/components/mes/ReservaBloco";
 import { SobraPorMes } from "@/components/mes/SobraPorMes";
 import { DicaDoMes } from "@/components/mes/DicaDoMes";
@@ -15,15 +16,13 @@ import { filtroTransacoes } from "@/lib/transacoes";
 
 export const metadata: Metadata = { title: "Mês · Sobra" };
 
-const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
-
 function Variacao({ pct, mesAnterior }: { pct: number | null; mesAnterior: string }) {
   if (pct === null) return null;
   const cor = pct >= 0 ? "text-positivo" : "text-estouro";
   return (
     <>
       {" · "}
-      <strong className={cor}>
+      <strong className={`surgir-depois ${cor}`}>
         {pct >= 0 ? "+" : "−"}
         {Math.abs(pct)}% que {nomeMes(mesAnterior, true)}
       </strong>
@@ -78,7 +77,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
               </span>
             )}
           </h1>
-          <p className={`num-grande mt-2 text-[76px] min-[760px]:text-[104px] ${faltou ? "text-estouro" : ""}`}>{reaisInteiros(sobrouCentavos)}</p>
+          <p className={`num-grande mt-2 text-[76px] min-[760px]:text-[104px] ${faltou ? "text-estouro" : ""}`}>
+            <NumeroAnimado valor={sobrouCentavos} formato="reaisInteiros" />
+          </p>
           <p className="mt-3 text-[15px] text-apagado">
             {entrouCentavos > 0 ? (
               <>de {reaisInteiros(entrouCentavos)} que entraram</>
@@ -92,22 +93,10 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
             <Variacao pct={r.variacaoSobraPct} mesAnterior={r.mesAnterior} />
           </p>
 
-          <div className="mt-6">
-            <SegmentedBar
-              altura={44}
-              rotulo={`Para onde foi o dinheiro: ${r.legenda.map((f) => `${f.nome} ${reaisInteiros(f.centavos)}`).join(", ")}`}
-              partes={r.legenda.map((f) => ({ chave: `${f.categoriaId}-${f.nome}`, cor: f.cor, valor: f.centavos, nome: f.nome }))}
-            />
-          </div>
-          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 text-[16px] min-[760px]:grid-cols-3 min-[760px]:text-[15px]">
-            {r.legenda.map((f) => (
-              <li key={`${f.categoriaId}-${f.nome}`} className="flex items-center gap-2.5">
-                <span className="size-3 shrink-0 rounded-[2px]" style={{ background: f.cor }} aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{f.nome}</span>
-                <span className="valor font-bold">{inteiro.format(Math.round(f.centavos / 100))}</span>
-              </li>
-            ))}
-          </ul>
+          <BarraELegenda
+            rotulo={`Para onde foi o dinheiro: ${r.legenda.map((f) => `${f.nome} ${reaisInteiros(f.centavos)}`).join(", ")}`}
+            fatias={r.legenda.map((f) => ({ chave: `${f.categoriaId}-${f.nome}`, nome: f.nome, cor: f.cor, centavos: f.centavos }))}
+          />
         </section>
 
         {/* Coluna direita (2/5): reserva e dica (Parte 4) */}

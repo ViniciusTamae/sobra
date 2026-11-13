@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { MonthPicker } from "@/components/MonthPicker";
 import { ChaveDoMes } from "@/components/ChaveDoMes";
 import { SegmentedBar } from "@/components/SegmentedBar";
+import { NumeroAnimado } from "@/components/NumeroAnimado";
 import { FiltrosGastos } from "@/components/gastos/FiltrosGastos";
 import { ListaDeGastos } from "@/components/gastos/ListaDeGastos";
 import { NovoGasto } from "@/components/gastos/NovoGasto";
@@ -259,7 +260,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
           {visao === "gastos" && (
             <>
               <p className="text-[14px] text-apagado">Saíram neste filtro · {plural(resumo.quantidadeGastos, "gasto")}{nomeConta}</p>
-              <p className="num-grande mt-2 text-[56px]">{reaisInteiros(saiu(lista))}</p>
+              <p className="num-grande mt-2 text-[56px]">
+                <NumeroAnimado valor={saiu(lista)} formato="reaisInteiros" />
+              </p>
               {!conta && doCartao.length > 0 && daConta.length > 0 && (
                 <dl className="mt-3 mb-1">
                   <LinhaResumo rotulo={fatura ? `Cartão · fatura de ${dataCurta(fatura.vencimento)}` : "Cartão de crédito"} centavos={saiu(doCartao)} sinal="−" />
@@ -285,7 +288,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
           {visao === "entradas" && (
             <>
               <p className="text-[14px] text-apagado">Entrou na conta · {plural(lista.length, "entrada")}</p>
-              <p className="num-grande mt-2 text-[56px] text-positivo">{reaisInteiros(totalEntradas)}</p>
+              <p className="num-grande mt-2 text-[56px] text-positivo">
+                <NumeroAnimado valor={totalEntradas} formato="reaisInteiros" />
+              </p>
               <div className="mt-4">
                 <SegmentedBar rotulo="Entradas por categoria" partes={entradas.map((c) => ({ chave: String(c.categoriaId), cor: c.cor, valor: c.centavos, nome: c.nome }))} />
               </div>
@@ -298,7 +303,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
               <h2 id="extrato-resumo" className="text-[14px] text-apagado">Conta Nubank no mês</h2>
               <p className={`num-grande mt-2 text-[56px] ${extrato.saldoCentavos < 0 ? "text-estouro" : "text-positivo"}`}>
                 {extrato.saldoCentavos < 0 ? "−" : "+"}
-                {reaisInteiros(extrato.saldoCentavos)}
+                <NumeroAnimado valor={Math.abs(extrato.saldoCentavos)} formato="reaisInteiros" />
               </p>
               <p className="text-[13px] text-apagado">quanto o saldo da conta mudou</p>
               <dl className="mt-4">
