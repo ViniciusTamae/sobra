@@ -387,7 +387,7 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
                       aria-pressed={filtro === f}
                       onClick={() => setFiltro(f)}
                       className={`min-h-9 rounded-full border px-4 text-[13px] font-semibold ${
-                        filtro === f ? "border-texto bg-texto text-fundo" : "border-linha"
+                        filtro === f ? "border-texto bg-texto text-fundo" : "border-linha hover:border-texto hover:bg-campo"
                       }`}
                     >
                       {rotulo} · {n}

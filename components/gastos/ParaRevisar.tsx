@@ -87,11 +87,11 @@ export function ParaRevisar({
               </span>
               <span className="flex gap-1.5">
                 {t.precisaRevisao && t.categoriaId !== null && (
-                  <button type="button" onClick={() => void confirmar(t)} className="min-h-9 rounded-full bg-texto px-3 text-[13px] font-semibold text-fundo" aria-label={`Confirmar ${nomeDe(t.categoriaId)} para ${t.descricaoOriginal}`}>
+                  <button type="button" onClick={() => void confirmar(t)} className="min-h-9 rounded-full bg-texto px-3 text-[13px] font-semibold text-fundo hover:opacity-85" aria-label={`Confirmar ${nomeDe(t.categoriaId)} para ${t.descricaoOriginal}`}>
                     ✓ {nomeDe(t.categoriaId)}
                   </button>
                 )}
-                <button type="button" onClick={() => (setAviso(null), setAberta(t))} className="min-h-9 rounded-full border border-dashed border-texto px-3 text-[13px] font-semibold text-texto">
+                <button type="button" onClick={() => (setAviso(null), setAberta(t))} className="min-h-9 rounded-full border border-dashed border-texto px-3 text-[13px] font-semibold hover:bg-campo text-texto">
                   {t.precisaRevisao && t.categoriaId !== null ? "outra…" : "escolher…"}
                 </button>
               </span>

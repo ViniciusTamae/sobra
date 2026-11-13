@@ -57,7 +57,7 @@ export function Aparencia() {
             role="radio"
             aria-checked={tema === t}
             onClick={() => escolher(t)}
-            className={`min-h-11 rounded-[6px] text-[15px] font-semibold ${tema === t ? "bg-texto text-fundo" : ""}`}
+            className={`min-h-11 rounded-[6px] text-[15px] font-semibold ${tema === t ? "bg-texto text-fundo" : "hover:bg-fundo"}`}
           >
             {rotulo}
           </button>

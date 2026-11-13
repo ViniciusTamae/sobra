@@ -49,7 +49,7 @@ function SeletorVisao({ atual, mes }: { atual: Visao; mes: string }) {
           aria-current={atual === v ? "page" : undefined}
           aria-label={ROTULO_VISAO[v]}
           className={`flex min-h-11 items-center justify-center rounded-[6px] px-3 text-center text-[14px] font-semibold whitespace-nowrap min-[760px]:px-4 ${
-            atual === v ? "bg-texto text-fundo" : ""
+            atual === v ? "bg-texto text-fundo" : "hover:bg-fundo"
           }`}
         >
           {v === "extrato" ? (
@@ -81,7 +81,7 @@ function SeletorConta({ atual, sp, mes }: { atual?: FiltroConta; sp: Params; mes
           href={urlCom({ mes, busca: sp.busca }, { conta: c })}
           aria-current={atual === c ? "page" : undefined}
           className={`inline-flex min-h-11 items-center rounded-full border px-4 text-[14px] font-semibold min-[1000px]:min-h-9 ${
-            atual === c ? "border-texto bg-texto text-fundo" : "border-linha"
+            atual === c ? "border-texto bg-texto text-fundo" : "border-linha hover:border-texto hover:bg-campo"
           }`}
         >
           {rotulo}

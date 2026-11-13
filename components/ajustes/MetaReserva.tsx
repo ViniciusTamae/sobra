@@ -77,9 +77,9 @@ export function MetaReserva({
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
         <span className="text-[14px] text-apagado">Meses de reserva</span>
         <div className="inline-flex items-center rounded-campo border border-linha bg-fundo" role="group" aria-label="Meses de reserva">
-          <button type="button" onClick={() => mudarMeses(mesesLocal - 1)} disabled={mesesLocal <= 1} aria-label="Menos um mês" className="grid size-11 place-items-center text-[20px] font-bold disabled:opacity-40">−</button>
+          <button type="button" onClick={() => mudarMeses(mesesLocal - 1)} disabled={mesesLocal <= 1} aria-label="Menos um mês" className="grid size-11 place-items-center rounded-campo text-[20px] font-bold hover:bg-campo disabled:opacity-40 disabled:hover:bg-transparent">−</button>
           <span className="valor w-8 text-center text-[17px] font-bold" aria-live="polite">{mesesLocal}</span>
-          <button type="button" onClick={() => mudarMeses(mesesLocal + 1)} disabled={mesesLocal >= 24} aria-label="Mais um mês" className="grid size-11 place-items-center text-[20px] font-bold disabled:opacity-40">+</button>
+          <button type="button" onClick={() => mudarMeses(mesesLocal + 1)} disabled={mesesLocal >= 24} aria-label="Mais um mês" className="grid size-11 place-items-center rounded-campo text-[20px] font-bold hover:bg-campo disabled:opacity-40 disabled:hover:bg-transparent">+</button>
         </div>
         {pendente && <span className="text-[12px] text-apagado">salvando…</span>}
       </div>

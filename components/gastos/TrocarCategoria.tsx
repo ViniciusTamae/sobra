@@ -215,7 +215,7 @@ export function TrocarCategoria({
                 aria-pressed={ativo}
                 onClick={() => setEscolhida(c.id)}
                 className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[14px] font-semibold ${
-                  ativo ? "border-texto bg-texto text-fundo" : "border-linha"
+                  ativo ? "border-texto bg-texto text-fundo" : "border-linha hover:border-texto hover:bg-campo"
                 }`}
               >
                 <span className="size-2.5 rounded-[2px]" style={{ background: c.cor }} aria-hidden="true" />
@@ -231,7 +231,7 @@ export function TrocarCategoria({
             <button
               type="button"
               onClick={() => setVerTodas(true)}
-              className="inline-flex min-h-11 items-center rounded-full border border-dashed border-texto px-3.5 text-[14px] font-semibold"
+              className="inline-flex min-h-11 items-center rounded-full border border-dashed border-texto px-3.5 text-[14px] font-semibold hover:bg-campo"
             >
               outra…
             </button>
@@ -240,7 +240,7 @@ export function TrocarCategoria({
             <button
               type="button"
               onClick={() => setCriando(true)}
-              className="inline-flex min-h-11 items-center rounded-full border border-dashed border-texto px-3.5 text-[14px] font-semibold"
+              className="inline-flex min-h-11 items-center rounded-full border border-dashed border-texto px-3.5 text-[14px] font-semibold hover:bg-campo"
             >
               + Nova categoria
             </button>

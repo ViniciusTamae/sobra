@@ -116,7 +116,16 @@
     transition-timing-function: ease-out;
   }
   button:not(:disabled):active { transform: scale(0.97); }
+
 }
+
+/* O Tailwind 4 deixa o cursor padrão nos botões: aqui volta a "mãozinha" em tudo que é clicável.
+   Fora de @layer para valer sobre o reset do Tailwind. */
+button:not(:disabled), [role="button"], [role="switch"], [role="tab"], [role="gridcell"], summary, select,
+label:has(> input[type="checkbox"], > input[type="radio"]) {
+  cursor: pointer;
+}
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 
 /* Janelas (Dialogo): no celular sobem de baixo; no computador aparecem com zoom suave. */
 dialog {

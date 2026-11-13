@@ -27,9 +27,13 @@ function EtiquetaTipo({ c, aoTrocar }: { c: LinhaCategoria; aoTrocar: () => void
       type="button"
       onClick={aoTrocar}
       aria-label={`${c.nome}: ${ROTULO_TIPO[c.tipo]}. Trocar para ${c.tipo === "fixo" ? "variável" : "fixo"}`}
-      className="inline-flex min-h-11 items-center"
+      className="group inline-flex min-h-11 items-center"
     >
-      <span className={`${base} ${c.tipo === "fixo" ? "bg-texto text-fundo" : "border border-linha text-apagado"}`}>{ROTULO_TIPO[c.tipo]}</span>
+      <span
+        className={`${base} transition-colors duration-150 ${
+          c.tipo === "fixo" ? "bg-texto text-fundo group-hover:opacity-85" : "border border-linha text-apagado group-hover:border-texto group-hover:bg-campo group-hover:text-texto"
+        }`}
+      >{ROTULO_TIPO[c.tipo]}</span>
     </button>
   );
 }
@@ -150,16 +154,16 @@ export function Categorias({ categorias, mes, cores }: { categorias: LinhaCatego
           {lista.map((c) => (
             <tr key={c.id} className="border-b border-linha align-middle">
               <td className="py-3 pr-3">
-                <button type="button" onClick={() => (setErro(null), setEdicao({ modo: "editar", c }))} className="flex min-h-11 w-full min-w-0 items-center gap-2.5 text-left font-semibold" title={c.nome}>
+                <button type="button" onClick={() => (setErro(null), setEdicao({ modo: "editar", c }))} className="group flex min-h-11 w-full min-w-0 items-center gap-2.5 text-left font-semibold" title={c.nome}>
                   <span className="size-3 shrink-0 rounded-[2px]" style={{ background: c.cor }} aria-hidden="true" />
-                  <span className="min-w-0 truncate">{c.nome}</span>
+                  <span className="min-w-0 truncate decoration-2 underline-offset-4 group-hover:underline">{c.nome}</span>
                 </button>
               </td>
               <td className="py-3 pr-3">
                 <EtiquetaTipo c={c} aoTrocar={() => void trocarTipo(c)} />
               </td>
               <td className="valor py-3 pr-3 text-right font-bold">
-                <button type="button" onClick={() => (setErro(null), setEdicao({ modo: "editar", c }))} className="min-h-11" aria-label={`Orçamento de ${c.nome}`}>
+                <button type="button" onClick={() => (setErro(null), setEdicao({ modo: "editar", c }))} className="min-h-11 decoration-2 underline-offset-4 hover:underline" aria-label={`Orçamento de ${c.nome}`}>
                   {c.orcamentoCentavos ? <><span className="hidden min-[760px]:inline">R$ </span>{inteiro.format(Math.round(c.orcamentoCentavos / 100))}</> : <span className="font-normal text-apagado">—</span>}
                 </button>
               </td>
