@@ -175,6 +175,27 @@ describe("tela Reserva", () => {
     expect(await lerConfiguracoes()).toMatchObject({ usaPosicoes: true, reservaAtualCentavos: 600000 });
   });
 
+  it("não traz a reserva antiga de novo se já existe alguma aplicação", async () => {
+    await criarPosicao({ nome: "Caixinha Exemplo", liquidez: "imediata", status: "aplicado", saldoCentavos: 1000 });
+    await admin`update configuracoes set valor_cifrado = null`; // a marca some, mas a aplicação continua lá
+    await alterarConfiguracoes({ reservaAtualCentavos: 500000 });
+    await lerReserva();
+    expect((await listarPosicoes()).map((p) => p.nome)).toEqual(["Caixinha Exemplo"]);
+  });
+
+  it("meta digitada: gravada cifrada, vale na tela Reserva e no Mês; null volta ao automático", async () => {
+    await alterarConfiguracoes({ metaReservaCentavos: 2000000 });
+    expect((await lerConfiguracoes()).metaReservaCentavos).toBe(2000000);
+    const [l] = await admin`select valor_cifrado from configuracoes where chave = 'meta_reserva_centavos'`;
+    expect(l.valor_cifrado).toMatch(/^v1\./);
+    expect(l.valor_cifrado).not.toContain("2000000");
+    expect(await lerReserva("2026-11")).toMatchObject({ metaCentavos: 2000000, metaDigitada: true });
+
+    await alterarConfiguracoes({ metaReservaCentavos: null });
+    expect((await lerConfiguracoes()).metaReservaCentavos).toBeNull();
+    expect(await lerReserva("2026-11")).toMatchObject({ metaDigitada: false });
+  });
+
   it("sem nada guardado: não cria aplicação", async () => {
     const r = await lerReserva();
     expect(r).toMatchObject({ guardadoCentavos: 0, posicoes: [], pctMeta: 0 });

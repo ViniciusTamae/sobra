@@ -6,13 +6,11 @@ import { SairButton } from "@/components/SairButton";
 import { Aparencia } from "@/components/ajustes/Aparencia";
 import { Categorias } from "@/components/ajustes/Categorias";
 import { Importacoes } from "@/components/ajustes/Importacoes";
-import { MetaReserva } from "@/components/ajustes/MetaReserva";
 import { Regras } from "@/components/ajustes/Regras";
 import { GastosFixos } from "@/components/ajustes/GastosFixos";
 import { listarFixos } from "@/lib/fixos";
 import { createClient } from "@/lib/supabase/server";
 import { CORES, listarCategoriasCompletas } from "@/lib/categorias";
-import { lerConfiguracoes } from "@/lib/configuracoes";
 import { listarRegras } from "@/lib/regras";
 import { resumoParaTela } from "@/lib/resumo";
 import { filtroTransacoes, ultimasImportacoes } from "@/lib/transacoes";
@@ -37,10 +35,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
   await connection();
   const pedido = filtroTransacoes.shape.mes.safeParse((await searchParams).mes);
   const mes = pedido.success ? pedido.data : hojeSP().slice(0, 7); // orçamento do mês de hoje
-  const [categorias, resumo, cfg, regras, importacoes, fixos] = await Promise.all([
+  const [categorias, resumo, regras, importacoes, fixos] = await Promise.all([
     listarCategoriasCompletas(),
     resumoParaTela(mes),
-    lerConfiguracoes(),
     listarRegras(),
     ultimasImportacoes(1000),
     listarFixos(),
@@ -52,28 +49,18 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
     <>
       <Titulo />
       {/* Uma instância de cada bloco. Celular: na ordem do HTML. Computador: categorias à esquerda, o resto à direita. */}
-      <div className="mt-8 grid gap-8 min-[760px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[760px]:grid-rows-[auto_auto_auto_1fr] min-[760px]:items-start min-[760px]:gap-x-12">
-        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-1">
-          <MetaReserva
-            metaCentavos={resumo.reserva.metaCentavos}
-            fixoMedioCentavos={resumo.reserva.fixoMedioCentavos}
-            meses={cfg.mesesReserva}
-            guardadoCentavos={cfg.reservaAtualCentavos}
-            baseData={cfg.reservaBaseData}
-            movimento={cfg.movimentoReservaCentavos}
-          />
-        </div>
-        <div className="min-w-0 min-[760px]:col-start-1 min-[760px]:row-span-4 min-[760px]:row-start-1">
+      <div className="mt-8 grid gap-8 min-[760px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] min-[760px]:grid-rows-[auto_auto_1fr] min-[760px]:items-start min-[760px]:gap-x-12">
+        <div className="min-w-0 min-[760px]:col-start-1 min-[760px]:row-span-3 min-[760px]:row-start-1">
           <Categorias key={categorias.map((c) => `${c.id}:${c.tipo}`).join()} categorias={linhas} mes={mes} cores={CORES} />
         </div>
-        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-2">
+        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-1">
           <Regras regras={regras} />
           <GastosFixos fixos={fixos} />
         </div>
-        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-4">
+        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-3">
           <Outros importacoes={importacoes} />
         </div>
-        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-3">
+        <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-2">
           <Aparencia />
         </div>
       </div>

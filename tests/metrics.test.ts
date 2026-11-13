@@ -194,6 +194,8 @@ describe("reserva (conta à mão)", () => {
   it("meta, progresso e meses que faltam", () => {
     expect(reserva(TS, "2026-10", 6, 500000)).toEqual({
       metaCentavos: 1316940,
+      metaCalculadaCentavos: 1316940,
+      metaDigitada: false,
       atualCentavos: 500000,
       fixoMedioCentavos: 219490,
       pct: 37,
@@ -209,6 +211,21 @@ describe("reserva (conta à mão)", () => {
   it("sobra média não positiva: não dá para prever", () => {
     const so = [t("2026-10-05", "Aluguel", -1450, "conta", "moradia")];
     expect(reserva(so, "2026-10", 6, 0)).toMatchObject({ metaCentavos: 870000, pct: 0, blocos: 0, faltamMeses: null });
+  });
+
+  it("meta digitada substitui o cálculo (e o automático continua disponível)", () => {
+    // meta 10.000; guardado 5.000 = 50%; falta 5.000 / 2.576,77 = 1,94 → 2 meses
+    expect(reserva(TS, "2026-10", 6, 500000, 1000000)).toMatchObject({
+      metaCentavos: 1000000,
+      metaCalculadaCentavos: 1316940,
+      metaDigitada: true,
+      pct: 50,
+      blocos: 5,
+      faltamMeses: 2,
+    });
+    // null ou 0: volta ao automático
+    expect(reserva(TS, "2026-10", 6, 0, null)).toMatchObject({ metaCentavos: 1316940, metaDigitada: false });
+    expect(reserva(TS, "2026-10", 6, 0, 0)).toMatchObject({ metaCentavos: 1316940, metaDigitada: false });
   });
 
   it("só olha meses até o selecionado", () => {

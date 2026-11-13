@@ -36,22 +36,33 @@ async function importarAmbos(page: Page) {
 test("ajustes: fixo/variável recalcula a meta na hora, meses da reserva e orçamento estourado", async ({ page, isMobile }) => {
   await entrar(page, EMAIL_TESTE);
   await importarAmbos(page);
-  await page.goto("/ajustes?mes=2026-10"); // os dados de teste são de outubro (sem ?mes=, abre no mês de hoje)
-  const meta = page.getByRole("region", { name: "Meta da reserva de emergência" });
+  // A meta da reserva fica na tela Reserva ("Editar meta"); o que é fixo continua em Ajustes
+  const abrirMeta = async () => {
+    await page.goto("/reserva");
+    await page.getByRole("main").getByRole("button", { name: "Editar meta" }).filter({ visible: true }).click();
+    return page.getByRole("dialog", { name: "Meta da reserva" }).getByRole("region", { name: "Meta da reserva de emergência" });
+  };
+  let meta = await abrirMeta();
   await expect(meta).toContainText("R$ 16.508"); // 6 × 2.751,36
+  await expect(page.getByRole("region", { name: "Meta da reserva de emergência" })).toHaveCount(1); // não está mais em Ajustes
 
-  // Transporte vira fixo: + 249,60 por mês → 6 × 3.000,96 = 18.005,76
+  // Transporte vira fixo em Ajustes: + 249,60 por mês → 6 × 3.000,96 = 18.005,76
+  await page.goto("/ajustes?mes=2026-10"); // os dados de teste são de outubro (sem ?mes=, abre no mês de hoje)
+  await expect(page.getByRole("region", { name: "Meta da reserva de emergência" })).toHaveCount(0);
   await page.getByRole("button", { name: "Transporte: variável. Trocar para fixo" }).click();
-  await expect(meta).toContainText("R$ 18.006");
   await expect(page.getByRole("button", { name: "Transporte: fixo. Trocar para variável" })).toBeVisible();
+  meta = await abrirMeta();
+  await expect(meta).toContainText("R$ 18.005");
 
   // Meses: 6 → 5 (5 × 3.000,96 = 15.004,80)
   const gravou = page.waitForResponse((r) => r.url().endsWith("/api/configuracoes") && r.request().method() === "PATCH");
   await meta.getByRole("button", { name: "Menos um mês" }).click();
-  await expect(meta).toContainText("R$ 15.005");
+  await expect(meta).toContainText("R$ 15.004");
   expect((await gravou).status()).toBe(200);
-  await page.reload();
-  await expect(page.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("R$ 15.005");
+  meta = await abrirMeta();
+  await expect(meta).toContainText("R$ 15.004");
+  await expect(meta).toContainText("5 meses");
+  await page.goto("/ajustes?mes=2026-10");
 
   // Orçamento de Delivery 100 com gasto de 175,40 → 175% e "passou"
   await page.getByRole("button", { name: "Orçamento de Delivery" }).click();
@@ -170,13 +181,16 @@ test("PWA: manifest e ícones abrem sem login", async ({ request }) => {
 });
 
 test("acessibilidade: nenhuma violação séria nas telas principais (claro e escuro)", async ({ page }) => {
+  test.setTimeout(120_000); // 5 telas × 2 temas, cada uma esperando as animações terminarem
   await entrar(page, EMAIL_TESTE);
   await importarAmbos(page);
   for (const tema of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: tema });
-    for (const rota of ["/?mes=2026-10", "/gastos?mes=2026-10", "/importar", "/ajustes"]) {
+    for (const rota of ["/?mes=2026-10", "/gastos?mes=2026-10", "/importar", "/ajustes", "/reserva"]) {
       await page.goto(rota);
       await page.waitForLoadState("networkidle");
+      // Mede o estado final: no meio de uma animação (legenda acendendo) o contraste ainda está pela metade
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))));
       const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
       const graves = r.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
       expect(graves.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`), `${tema} ${rota}`).toEqual([]);

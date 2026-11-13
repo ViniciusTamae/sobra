@@ -136,6 +136,10 @@ function ultimosMeses(ts: TransacaoMetrica[], mes: string, n = 3): string[] {
 
 export type Reserva = {
   metaCentavos: number;
+  /** meses × custo fixo médio (a meta automática), mesmo quando a meta foi digitada. */
+  metaCalculadaCentavos: number;
+  /** true quando a meta foi escrita pela pessoa (configuração), não calculada. */
+  metaDigitada: boolean;
   atualCentavos: number;
   fixoMedioCentavos: number;
   pct: number; // 0–100
@@ -143,17 +147,23 @@ export type Reserva = {
   faltamMeses: number | null; // no ritmo da sobra média; null se a sobra média não é positiva
 };
 
-/** Meta = meses × média dos gastos fixos dos últimos 3 meses com dados. */
-export function reserva(ts: TransacaoMetrica[], mes: string, mesesMeta: number, atualCentavos: number): Reserva {
+/**
+ * Meta = meses × média dos gastos fixos dos últimos 3 meses com dados.
+ * `metaDigitada` (centavos) substitui esse cálculo quando a pessoa escreveu a meta.
+ */
+export function reserva(ts: TransacaoMetrica[], mes: string, mesesMeta: number, atualCentavos: number, metaDigitada: number | null = null): Reserva {
   const meses = ultimosMeses(ts, mes);
   const media = (xs: number[]) => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : 0);
   const fixoMedio = media(meses.map((m) => fixoVsVariavel(ts, m).fixoCentavos));
-  const meta = fixoMedio * mesesMeta;
+  const metaCalculada = fixoMedio * mesesMeta;
+  const meta = metaDigitada !== null && metaDigitada > 0 ? metaDigitada : metaCalculada;
   const sobraMedia = media(meses.map((m) => totaisDoMes(ts, m).sobrouCentavos));
   const pct = meta > 0 ? Math.min(100, Math.floor((atualCentavos / meta) * 100)) : 0;
   const falta = Math.max(0, meta - atualCentavos);
   return {
     metaCentavos: meta,
+    metaCalculadaCentavos: metaCalculada,
+    metaDigitada: metaDigitada !== null && metaDigitada > 0,
     atualCentavos,
     fixoMedioCentavos: fixoMedio,
     pct,
@@ -271,7 +281,11 @@ export type ResumoMes = {
 };
 
 /** Tudo o que a aba Mês e o /api/resumo mostram. */
-export function resumoDoMes(ts: TransacaoMetrica[], mes: string, cfg: { mesesReserva: number; reservaAtualCentavos: number }): ResumoMes {
+export function resumoDoMes(
+  ts: TransacaoMetrica[],
+  mes: string,
+  cfg: { mesesReserva: number; reservaAtualCentavos: number; metaReservaCentavos?: number | null },
+): ResumoMes {
   const totais = totaisDoMes(ts, mes);
   const anterior = mesAnterior(mes);
   const temAnterior = ts.some((t) => t.mes === anterior);
@@ -288,7 +302,7 @@ export function resumoDoMes(ts: TransacaoMetrica[], mes: string, cfg: { mesesRes
     legenda: legenda(porCategoria),
     fixoVsVariavel: fixoVsVariavel(ts, mes),
     taxaPoupancaPct: totais.entrouCentavos > 0 ? Math.round((totais.sobrouCentavos / totais.entrouCentavos) * 100) : null,
-    reserva: reserva(ts, mes, cfg.mesesReserva, cfg.reservaAtualCentavos),
+    reserva: reserva(ts, mes, cfg.mesesReserva, cfg.reservaAtualCentavos, cfg.metaReservaCentavos ?? null),
     maioresGastos: maioresGastos(ts, mes),
     anomalias: anomalias(ts, mes),
     recorrentes: recorrentes(ts, mes),

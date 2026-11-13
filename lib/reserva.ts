@@ -26,6 +26,10 @@ export type Simulacao = { aporteCentavos: number; meses: number; mesAno: string 
 
 export type ResumoReserva = {
   guardadoCentavos: number;
+  /** meses × custo fixo médio (o que a meta seria no automático). */
+  metaCalculadaCentavos: number;
+  /** A meta foi escrita pela pessoa. */
+  metaDigitada: boolean;
   aplicadoCentavos: number;
   aAplicarCentavos: number;
   metaCentavos: number;
@@ -139,6 +143,8 @@ const pct = (parte: number, meta: number) => (meta > 0 ? Math.round((parte / met
 export function resumoReserva(e: {
   posicoes: Posicao[];
   metaCentavos: number;
+  metaCalculadaCentavos?: number;
+  metaDigitada?: boolean;
   mesesReserva: number;
   ritmoMensalCentavos: number;
   mesesProvisorios?: string[];
@@ -152,6 +158,8 @@ export function resumoReserva(e: {
   const meses = e.mesesReserva;
   return {
     guardadoCentavos: guardado,
+    metaCalculadaCentavos: e.metaCalculadaCentavos ?? meta,
+    metaDigitada: e.metaDigitada ?? false,
     aplicadoCentavos: aplicado,
     aAplicarCentavos: aAplicar,
     metaCentavos: meta,

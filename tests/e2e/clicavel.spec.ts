@@ -25,6 +25,5 @@ test("tags e botões mostram que dá para clicar: mãozinha e mudança ao passar
   const antesTipo = await fundo(etiqueta);
   await tipo.hover();
   await expect.poll(() => fundo(etiqueta)).not.toBe(antesTipo);
-  expect(await cursor(page.getByRole("button", { name: "Mais um mês" }))).toBe("pointer");
   expect(await cursor(page.getByRole("radio").first())).toBe("pointer");
 });

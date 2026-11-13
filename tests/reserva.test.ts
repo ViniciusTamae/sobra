@@ -91,6 +91,11 @@ describe("resumoReserva", () => {
     expect(s.pctMeta).toBe(113);
   });
 
+  it("leva junto a meta automática e se a meta foi digitada", () => {
+    expect(resumoReserva({ ...base, metaCalculadaCentavos: 1500000, metaDigitada: true })).toMatchObject({ metaCentavos: 1800000, metaCalculadaCentavos: 1500000, metaDigitada: true });
+    expect(resumoReserva(base)).toMatchObject({ metaCalculadaCentavos: 1800000, metaDigitada: false });
+  });
+
   it("sem posições: tudo zero", () => {
     const s = resumoReserva({ ...base, posicoes: [] });
     expect(s).toMatchObject({ guardadoCentavos: 0, pctMeta: 0, mesesCobertos: 0, faltaCentavos: 1800000 });

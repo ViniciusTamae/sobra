@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { lerReserva } from "@/lib/reserva-tela";
 import { AddContributionSheet } from "@/components/reserva/AddContributionSheet";
+import { EditarMeta } from "@/components/reserva/EditarMeta";
 import { MonthsCovered } from "@/components/reserva/MonthsCovered";
 import { PositionsList } from "@/components/reserva/PositionsList";
 import { ProjecaoCelular, ProjectionPanel, SimuladorProvider } from "@/components/reserva/ProjectionPanel";
@@ -17,14 +18,18 @@ async function Conteudo() {
   await connection(); // dados do banco e "hoje": sempre na hora do pedido
   const r = await lerReserva();
   const aAplicar = r.posicoes.filter((p) => p.status === "a_aplicar" && p.saldoCentavos > 0);
+  const meta = { metaCentavos: r.metaCentavos, metaCalculadaCentavos: r.metaCalculadaCentavos, metaDigitada: r.metaDigitada, meses: r.mesesReserva };
   return (
     <>
+      {/* Celular: volta para o Mês e edita a meta (no computador ficam no cabeçalho) */}
+      <nav aria-label="Reserva" className="flex items-center justify-between min-[760px]:hidden">
+        <VoltarMes />
+        <EditarMeta {...meta} variante="link" />
+      </nav>
       <header className="mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4 min-[760px]:mt-0">
         <h1 className="num-grande text-[30px] leading-none min-[760px]:text-[48px]">Reserva de emergência</h1>
         <div className="hidden shrink-0 items-center gap-3 min-[760px]:flex">
-          <Link href="/ajustes" className="inline-flex min-h-11 items-center rounded-campo border border-texto px-5 text-[15px] font-bold hover:bg-campo">
-            Editar meta
-          </Link>
+          <EditarMeta {...meta} variante="botao" />
           <AddContributionSheet posicoes={r.posicoes} variante="topo" />
         </div>
       </header>
@@ -64,6 +69,14 @@ async function Conteudo() {
   );
 }
 
+function VoltarMes() {
+  return (
+    <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-[17px] font-bold">
+      <span aria-hidden="true">←</span> Mês
+    </Link>
+  );
+}
+
 /** Esqueleto: blocos e linhas em "vazio", sem animação chamativa. */
 function Carregando() {
   return (
@@ -85,16 +98,16 @@ function Carregando() {
 export default function Page() {
   return (
     <div data-tela="reserva">
-      {/* Celular: volta para o Mês e atalho para a meta (no computador ficam no cabeçalho) */}
-      <nav aria-label="Reserva" className="flex items-center justify-between min-[760px]:hidden">
-        <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-[17px] font-bold">
-          <span aria-hidden="true">←</span> Mês
-        </Link>
-        <Link href="/ajustes" className="inline-flex min-h-11 items-center text-[16px] font-bold underline underline-offset-4">
-          Editar meta
-        </Link>
-      </nav>
-      <Suspense fallback={<Carregando />}>
+      <Suspense
+        fallback={
+          <>
+            <div className="min-[760px]:hidden">
+              <VoltarMes />
+            </div>
+            <Carregando />
+          </>
+        }
+      >
         <Conteudo />
       </Suspense>
     </div>

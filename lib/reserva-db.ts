@@ -156,7 +156,8 @@ export async function criarPosicao(
     await tx`select pg_advisory_xact_lock(hashtext('sobra.reserva_posicoes'))`;
     if (opcoes.soSeNuncaUsou) {
       const [f] = await tx<{ n: number }[]>`select count(*)::int as n from configuracoes where chave = ${CHAVE_USA_POSICOES} and valor_cifrado is not null`;
-      if (f.n > 0) return null;
+      const [p] = await tx<{ n: number }[]>`select count(*)::int as n from reserva_posicoes`;
+      if (f.n > 0 || p.n > 0) return null; // já existe aplicação: nunca cria outra "Reserva" por cima
     }
     const existentes = await tx<{ cor: string; recebe_extrato: boolean; ordem: number }[]>`select cor, recebe_extrato, ordem from reserva_posicoes`;
     const usadas = new Set(existentes.map((x) => x.cor.toUpperCase()));

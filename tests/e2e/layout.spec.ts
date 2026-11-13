@@ -101,7 +101,6 @@ test("Gastos, Importar, Mês e Ajustes não quebram com descrições longas", as
         await semSobreposicao(page, "main table", 'aside[aria-label="Resumo do filtro"]', onde);
       }
       if (rota === "/ajustes") {
-        await semSobreposicao(page, 'section[aria-labelledby="categorias"]', 'section[aria-labelledby="meta"]', onde);
         await semSobreposicao(page, 'section[aria-labelledby="categorias"]', 'section[aria-labelledby="regras"]', onde);
       }
     }

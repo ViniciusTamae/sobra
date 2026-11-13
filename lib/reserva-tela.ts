@@ -18,12 +18,14 @@ export async function lerReserva(mesHoje = hojeSP().slice(0, 7)): Promise<Resumo
     cfg = await lerConfiguracoes();
   }
   const [posicoes, transacoes] = await Promise.all([listarPosicoes(), listarMeses(mesAnterior(mesHoje, 6), mesHoje)]);
-  const meta = reservaDoMes(transacoes, mesHoje, cfg.mesesReserva, cfg.reservaAtualCentavos).metaCentavos;
+  const res = reservaDoMes(transacoes, mesHoje, cfg.mesesReserva, cfg.reservaAtualCentavos, cfg.metaReservaCentavos);
   const ritmo = ritmoMensal(transacoes, mesHoje);
   const provisorios = (await Promise.all(ritmo.meses.map(async (m) => ((await mesProvisorio(m)) ? m : null)))).filter((m): m is string => m !== null);
   return resumoReserva({
     posicoes,
-    metaCentavos: meta,
+    metaCentavos: res.metaCentavos,
+    metaCalculadaCentavos: res.metaCalculadaCentavos,
+    metaDigitada: res.metaDigitada,
     mesesReserva: cfg.mesesReserva,
     ritmoMensalCentavos: ritmo.ritmoCentavos,
     mesesProvisorios: provisorios.sort(),

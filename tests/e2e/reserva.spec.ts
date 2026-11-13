@@ -73,7 +73,8 @@ test("Mês → bloco da reserva → tela; navegação certa em cada tamanho", as
     const ys = await Promise.all(["Mês", "Reserva", "Gastos"].map(async (n) => (await lateral.getByRole("link", { name: n }).boundingBox())!.y));
     expect(ys[0]).toBeLessThan(ys[1]);
     expect(ys[1]).toBeLessThan(ys[2]);
-    await expect(main(page).getByRole("link", { name: "Editar meta" })).toHaveAttribute("href", "/ajustes");
+    await main(page).getByRole("button", { name: "Editar meta" }).filter({ visible: true }).click();
+    await expect(page.getByRole("dialog", { name: "Meta da reserva" })).toContainText("Meses de custo fixo");
   }
 });
 
@@ -242,6 +243,42 @@ test("gráfico longo não estica a página por baixo do menu lateral (bug: tabel
   }));
   expect(r.pagina).toBeLessThanOrEqual(r.layout + 1);
   expect(r.topoMenu).toBeGreaterThanOrEqual(-1); // o menu acompanha a rolagem
+});
+
+test("Editar meta: escrever o valor vale na Reserva e no Mês; 'cálculo automático' volta (celular e computador)", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importar(page, "nubank-exemplo.csv");
+  await importar(page, "nubank-conta-exemplo.csv");
+  await page.goto("/reserva");
+  const abrir = async () => {
+    await main(page).getByRole("button", { name: "Editar meta" }).filter({ visible: true }).click();
+    return page.getByRole("dialog", { name: "Meta da reserva" });
+  };
+  let d = await abrir();
+  await expect(d).toContainText("R$ 16.508"); // automático: 6 × 2.751,36
+  await d.getByLabel("Quanto quer ter guardado?").fill("22.700");
+  await d.getByRole("button", { name: "Salvar meta" }).click();
+  await expect(d).toContainText("Valor escolhido por você");
+  await expect(d.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("R$ 22.700");
+  await d.getByRole("button", { name: "Fechar" }).click();
+  await expect(main(page).getByRole("region", { name: "Guardado" })).toContainText("de R$ 22.700");
+  expect((await (await page.request.get("/api/configuracoes")).json()).metaReservaCentavos).toBe(2270000);
+
+  await page.goto("/?mes=2026-10");
+  await expect(main(page).getByRole("link", { name: "Ver reserva de emergência" })).toContainText("de R$ 22.700");
+
+  await page.goto("/reserva");
+  d = await abrir();
+  await expect(d.getByLabel("Quanto quer ter guardado?")).toHaveValue("22.700,00");
+  await d.getByRole("button", { name: /^Usar o cálculo automático/ }).click();
+  await expect(d.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("R$ 16.508");
+  await expect(d).toContainText("6 meses × custo fixo");
+  expect((await (await page.request.get("/api/configuracoes")).json()).metaReservaCentavos).toBeNull();
+
+  // Valor inválido não grava
+  await d.getByLabel("Quanto quer ter guardado?").fill("abc");
+  await d.getByRole("button", { name: "Salvar meta" }).click();
+  await expect(d.getByRole("alert")).toContainText("Escreva a meta em reais");
 });
 
 test("meta atingida: blocos cheios, sem gráfico nem simulador", async ({ page }) => {

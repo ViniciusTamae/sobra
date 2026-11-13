@@ -7,7 +7,7 @@ import { urlAdminTeste } from "../helpers/supabase-local";
 
 test.beforeEach(async () => {
   const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
-  await admin`truncate transacoes, importacoes, regras, fixos restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos, reserva_posicoes, reserva_movimentos restart identity cascade`;
   await admin`update configuracoes set valor_cifrado = null`;
   await admin.end();
 });
@@ -87,9 +87,11 @@ test("a reserva se atualiza sozinha com aplicações e resgates depois do ponto 
 
   const cfg = await (await page.request.get("/api/configuracoes")).json();
   expect(cfg).toMatchObject({ reservaAtualCentavos: 999000, reservaBaseCentavos: 1000000, movimentoReservaCentavos: -1000 });
-  await page.goto("/ajustes");
-  await expect(page.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("R$ 9.990");
-  await expect(page.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("− R$ 10,00");
+  // Na tela Reserva o valor vira a aplicação "Reserva", que continua recebendo o extrato
+  await page.goto("/reserva");
+  await expect(page.getByRole("main").getByRole("region", { name: "Guardado" })).toContainText("R$ 9.990");
+  const posicoes = await (await page.request.get("/api/reserva/posicoes")).json();
+  expect(posicoes).toMatchObject([{ nome: "Reserva", recebeExtrato: true, saldoCentavos: 999000 }]);
 });
 
 test("gastos separados em dois blocos: cartão (com a fatura) e conta", async ({ page, isMobile }) => {
