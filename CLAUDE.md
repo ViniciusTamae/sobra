@@ -48,6 +48,7 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - IA (Parte 4): lib/ai.ts (Workers AI), lib/privacidade.ts (o que pode sair: nunca Pix para pessoas), lib/categorize.ts, lib/dica.ts (números conferidos contra o resumo). Testes nunca chamam IA real: e2e usa tests/e2e/ia-falsa.mjs.
 - Gasto fixo: categoria fixa OU marcado pela descrição (lib/fixos.ts, tabela fixos, padrão cifrado; conferido na leitura, vale para os iguais e os próximos). Entra no fixo vs. variável e na meta da reserva (metrics.ehFixo).
 - Telas abrem no mês de hoje (hojeSP); ?mes= escolhe outro. Menu lateral recolhível pelo botão « ao lado do logo (faixa só com ícones) — <html data-menu="fechado">, variante Tailwind menu-fechado; Ajustes e Sair no pé.
+- Cache do Turbopack (modo dev/Docker) não percebe troca de `@custom-variant` no globals.css: depois de mudar uma variante, `docker compose stop app && rm -rf .next/dev && docker compose up -d app`.
 - Movimento: globals.css (animar-entrada no app/(app)/template.tsx, animar-barra, diálogos com @starting-style, linha da aba com scale-x); tudo some com prefers-reduced-motion.
 - Offline: components/SemConexao.tsx + public/sw.js (cacheia SÓ /offline.html, nunca dados).
 - Cada categoria tem cor única (índice categorias_cor_unica); paleta em lib/cores.ts, igual à migration 0004.
