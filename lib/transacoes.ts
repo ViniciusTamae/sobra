@@ -26,6 +26,10 @@ export type Transacao = {
   contaId: number;
   contaNome: string;
   contaTipo: "cartao" | "conta";
+  /** "Nubank", "Itaú"… (null: Dinheiro). */
+  contaBanco: string | null;
+  /** Transferência entre contas suas (fora dos totais). */
+  entreContas: boolean;
   categoriaId: number | null;
   categoriaNome: string | null;
   categoriaCor: string | null;
@@ -46,7 +50,7 @@ export type Categoria = {
   cor: string;
   tipo: "fixo" | "variavel" | "receita";
 };
-export type Conta = { id: number; nome: string; tipo: "cartao" | "conta" };
+export type Conta = { id: number; nome: string; tipo: "cartao" | "conta"; banco: string | null };
 
 export type ResumoFiltro = {
   quantidadeGastos: number;
@@ -96,7 +100,7 @@ export async function listarCategorias(): Promise<Categoria[]> {
 }
 
 export async function listarContas(): Promise<Conta[]> {
-  return db()<Conta[]>`select id, nome, tipo from contas order by id`;
+  return db()<Conta[]>`select id, nome, tipo, banco from contas order by id`;
 }
 
 /** Meses com transações, do mais recente para o mais antigo (AAAA-MM). */
@@ -130,6 +134,8 @@ export async function listarMeses(
       conta_id: number;
       conta_nome: string;
       conta_tipo: "cartao" | "conta";
+      conta_banco: string | null;
+      entre_contas: boolean;
       categoria_id: number | null;
       categoria_nome: string | null;
       categoria_cor: string | null;
@@ -142,7 +148,7 @@ export async function listarMeses(
     }[]
   >`
     select t.id, to_char(t.data, 'YYYY-MM-DD') as data, t.mes_referencia, t.descricao_original_cifrada, t.descricao_cifrada, t.valor_cifrado,
-           t.conta_id, c.nome as conta_nome, c.tipo as conta_tipo,
+           t.conta_id, c.nome as conta_nome, c.tipo as conta_tipo, c.banco as conta_banco, t.entre_contas,
            t.categoria_id, k.nome as categoria_nome, k.cor as categoria_cor, k.tipo as categoria_tipo,
            t.precisa_revisao, t.ignorar_no_total, t.origem_categoria, t.confianca_ia, t.alternativas_ia
       from transacoes t
@@ -167,6 +173,8 @@ export async function listarMeses(
       contaId: l.conta_id,
       contaNome: l.conta_nome,
       contaTipo: l.conta_tipo,
+      contaBanco: l.conta_banco,
+      entreContas: l.entre_contas,
       categoriaId: l.categoria_id,
       categoriaNome: l.categoria_nome,
       categoriaCor: l.categoria_cor,

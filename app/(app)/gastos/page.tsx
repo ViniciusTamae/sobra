@@ -14,7 +14,7 @@ import { dataCurta, hojeSP, plural, reais, reaisInteiros } from "@/lib/format";
 import { faturaDoMes, type FaturaDoMes } from "@/lib/resumo";
 import { iaLigada } from "@/lib/ai";
 import { descricaoCurta } from "@/lib/padrao";
-import { filtrarVisao, resumirExtrato, VISOES, type FiltroConta, type Visao } from "@/lib/visoes";
+import { bancosDa, doBanco, filtrarVisao, resumirExtrato, VISOES, type FiltroConta, type Visao } from "@/lib/visoes";
 import {
   aplicarFiltro,
   filtroTransacoes,
@@ -28,7 +28,7 @@ import {
 
 export const metadata: Metadata = { title: "Gastos · Sobra" };
 
-type Params = { mes?: string; categoria?: string; busca?: string; ver?: string; conta?: string };
+type Params = { mes?: string; categoria?: string; busca?: string; ver?: string; conta?: string; banco?: string };
 
 const ROTULO_VISAO: Record<Visao, string> = { gastos: "Gastos", entradas: "Entradas", extrato: "Extrato da conta" };
 const SEM_CATEGORIA_COR = "repeating-linear-gradient(135deg, var(--muted) 0 3px, var(--empty) 3px 6px)";
@@ -41,13 +41,13 @@ function urlCom(base: Params, mudar: Partial<Params>) {
 }
 
 /** Seletor das visões (links: funciona sem JavaScript e fica na URL). */
-function SeletorVisao({ atual, mes }: { atual: Visao; mes: string }) {
+function SeletorVisao({ atual, mes, banco }: { atual: Visao; mes: string; banco?: string }) {
   return (
     <nav aria-label="Visão" className="grid grid-cols-3 gap-1 rounded-campo bg-campo p-1 min-[760px]:inline-grid min-[760px]:w-auto">
       {VISOES.map((v) => (
         <Link
           key={v}
-          href={urlCom({ mes }, { ver: v === "gastos" ? undefined : v })}
+          href={urlCom({ mes, banco }, { ver: v === "gastos" ? undefined : v })}
           aria-current={atual === v ? "page" : undefined}
           aria-label={ROTULO_VISAO[v]}
           className={`flex min-h-11 items-center justify-center rounded-[6px] px-3 text-center text-[14px] font-semibold whitespace-nowrap min-[760px]:px-4 ${
@@ -80,10 +80,31 @@ function SeletorConta({ atual, sp, mes }: { atual?: FiltroConta; sp: Params; mes
       {opcoes.map(([c, rotulo]) => (
         <Link
           key={rotulo}
-          href={urlCom({ mes, busca: sp.busca }, { conta: c })}
+          href={urlCom({ mes, busca: sp.busca, banco: sp.banco }, { conta: c })}
           aria-current={atual === c ? "page" : undefined}
           className={`inline-flex min-h-11 items-center rounded-full border px-4 text-[14px] font-semibold min-[1000px]:min-h-9 ${
             atual === c ? "border-texto bg-texto text-fundo" : "border-linha hover:border-texto hover:bg-campo"
+          }`}
+        >
+          {rotulo}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Todos · Nubank · Itaú (aparece com mais de um banco; vale nas três visões). */
+function SeletorBanco({ bancos, atual, sp, mes }: { bancos: string[]; atual?: string; sp: Params; mes: string }) {
+  const opcoes: [string | undefined, string][] = [[undefined, "Todos os bancos"], ...bancos.map((b): [string, string] => [b, b])];
+  return (
+    <nav aria-label="Banco" className="flex flex-wrap gap-2">
+      {opcoes.map(([b, rotulo]) => (
+        <Link
+          key={rotulo}
+          href={urlCom({ mes, busca: sp.busca, ver: sp.ver, conta: sp.conta }, { banco: b })}
+          aria-current={atual === b ? "page" : undefined}
+          className={`inline-flex min-h-11 items-center rounded-full border px-4 text-[14px] font-semibold min-[1000px]:min-h-9 ${
+            atual === b ? "border-texto bg-texto text-fundo" : "border-linha hover:border-texto hover:bg-campo"
           }`}
         >
           {rotulo}
@@ -144,7 +165,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
   const conta: FiltroConta | undefined = visao === "gastos" && (sp.conta === "cartao" || sp.conta === "conta") ? sp.conta : undefined;
 
   const [doMes, fatura] = await Promise.all([listarTransacoes({ mes }), faturaDoMes(mes)]);
-  const daVisao = filtrarVisao(doMes, visao, conta);
+  const bancos = bancosDa(doMes);
+  const banco = sp.banco && bancos.includes(sp.banco) ? sp.banco : undefined;
+  const daVisao = doBanco(filtrarVisao(doMes, visao, conta), banco);
   const lista = aplicarFiltro(daVisao, f);
   const opcoesCategoria = categorias.map(({ id, nome, cor }) => ({ id, nome, cor }));
   const comIA = iaLigada();
@@ -183,7 +206,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
       </>
     ) : (
       <>
-        <span className="text-apagado">{plural(lista.length, "movimento")} na conta</span>
+        <span className="text-apagado">
+          {plural(lista.length, "movimento")} {banco ? `na conta ${banco}` : bancos.length > 1 ? "nas suas contas" : "na conta"}
+        </span>
         <strong className={`valor text-[19px] ${extrato.saldoCentavos < 0 ? "text-estouro" : "text-positivo"}`}>
           {extrato.saldoCentavos < 0 ? "−" : "+"}
           {reaisInteiros(extrato.saldoCentavos)} no saldo
@@ -207,8 +232,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
       </header>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <SeletorVisao atual={visao} mes={mes} />
+        <SeletorVisao atual={visao} mes={mes} banco={banco} />
         {visao === "gastos" && <SeletorConta atual={conta} sp={sp} mes={mes} />}
+        {bancos.length > 1 && <SeletorBanco bancos={bancos} atual={banco} sp={sp} mes={mes} />}
       </div>
 
       <div className="mt-4">
@@ -300,7 +326,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
 
           {visao === "extrato" && (
             <section aria-labelledby="extrato-resumo">
-              <h2 id="extrato-resumo" className="text-[14px] text-apagado">Conta Nubank no mês</h2>
+              <h2 id="extrato-resumo" className="text-[14px] text-apagado">
+                {banco ? `Conta ${banco} no mês` : bancos.length > 1 ? "Suas contas no mês" : `Conta ${bancos[0] ?? "Nubank"} no mês`}
+              </h2>
               <p className={`num-grande mt-2 text-[56px] ${extrato.saldoCentavos < 0 ? "text-estouro" : "text-positivo"}`}>
                 {extrato.saldoCentavos < 0 ? "−" : "+"}
                 <NumeroAnimado valor={Math.abs(extrato.saldoCentavos)} formato="reaisInteiros" />
@@ -312,9 +340,16 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
                 <LinhaResumo rotulo="Gastou (Pix, débito)" centavos={extrato.gastouCentavos} sinal="−" />
                 <LinhaResumo rotulo="Pagou a fatura do cartão" centavos={extrato.faturaPagaCentavos} sinal="−" />
                 <LinhaResumo rotulo="Guardou na reserva" centavos={extrato.aplicadoCentavos} sinal="−" />
+                {extrato.entreContasCentavos !== 0 && (
+                  <LinhaResumo
+                    rotulo={extrato.entreContasCentavos > 0 ? "Veio de outra conta sua" : "Foi para outra conta sua"}
+                    centavos={Math.abs(extrato.entreContasCentavos)}
+                    sinal={extrato.entreContasCentavos > 0 ? "+" : "−"}
+                  />
+                )}
               </dl>
               <p className="mt-3 text-[13px] text-apagado">
-                Resgate, aplicação e fatura aparecem aqui, mas não contam como renda ou gasto: os gastos do cartão estão em Gastos → Cartão.
+                Resgate, aplicação, fatura e transferências entre suas contas aparecem aqui, mas não contam como renda ou gasto: os gastos do cartão estão em Gastos → Cartão.
               </p>
             </section>
           )}

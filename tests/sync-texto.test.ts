@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { gastosNovos, quando, textoSync } from "@/lib/sync-texto";
 import type { EstadoSync } from "@/lib/sync";
 
-const base: EstadoSync = { configurada: true, ultima: null, ultimaOk: null, consentimentoAte: null, atualizadoNoBancoEm: null };
+const base: EstadoSync = { configurada: true, ultima: null, ultimaOk: null, consentimentoAte: null, atualizadoNoBancoEm: null, bancos: [] };
 const agora = new Date("2026-11-15T12:00:00Z");
 
 describe("textoSync", () => {
@@ -27,7 +27,7 @@ describe("textoSync", () => {
   it("consentimento perto de vencer avisa; longe, não", () => {
     expect(textoSync({ ...base, consentimentoAte: "2026-11-25T12:00:00Z" }, "2026-11-15", agora).aviso).toEqual({
       tom: "atencao",
-      texto: "A autorização do Nubank vence em 25/11. Renove em meu.pluggy.ai para não parar.",
+      texto: "A autorização de um dos bancos vence em 25/11. Renove em meu.pluggy.ai para não parar.",
     });
     expect(textoSync({ ...base, consentimentoAte: "2026-11-15T13:00:00Z" }, "2026-11-15", agora).aviso?.texto).toMatch(/vence hoje/);
     expect(textoSync({ ...base, consentimentoAte: "2027-11-15T12:00:00Z" }, "2026-11-15", agora).aviso).toBeNull();
@@ -39,5 +39,13 @@ describe("quando e gastosNovos", () => {
     expect(quando("2026-11-10T20:00:00Z", "2026-11-15")).toBe("em 10/11 às 17:00");
     expect(gastosNovos(0)).toBe("nada novo");
     expect(gastosNovos(1)).toBe("1 lançamento novo");
+  });
+});
+
+describe("textoBancos", () => {
+  it("lista os bancos ligados", async () => {
+    const { textoBancos } = await import("@/lib/sync-texto");
+    expect(textoBancos([])).toBeNull();
+    expect(textoBancos([{ banco: "Itaú", tipos: ["conta"] }, { banco: "Nubank", tipos: ["conta", "cartao"] }])).toBe("Itaú (conta) · Nubank (conta e cartão)");
   });
 });

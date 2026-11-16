@@ -68,7 +68,7 @@ export default defineConfig({
         CLOUDFLARE_AI_BASE_URL: `http://localhost:${PORTA_IA}`,
         PLUGGY_CLIENT_ID: "cliente-teste",
         PLUGGY_CLIENT_SECRET: "segredo-teste",
-        PLUGGY_ITEM_ID: "item-teste",
+        PLUGGY_ITEM_ID: "item-teste,item-itau",
         PLUGGY_BASE_URL: `http://localhost:${PORTA_PLUGGY}`,
         CRON_SECRET: CRON_SECRET_TESTE,
       },

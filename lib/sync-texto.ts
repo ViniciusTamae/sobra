@@ -55,7 +55,7 @@ export function textoSync(e: EstadoSync, hoje: string, agora = new Date()): Text
       linha,
       aviso: {
         tom: "erro",
-        texto: "A autorização do Nubank no Meu Pluggy venceu ou foi revogada. Reconecte em meu.pluggy.ai e, no dashboard do Pluggy, conecte de novo o item MeuPluggy.",
+        texto: "A autorização de um dos bancos no Meu Pluggy venceu ou foi revogada. Reconecte em meu.pluggy.ai e, no dashboard do Pluggy, conecte de novo o item MeuPluggy desse banco.",
       },
     };
   }
@@ -76,10 +76,17 @@ export function textoSync(e: EstadoSync, hoje: string, agora = new Date()): Text
         linha,
         aviso: {
           tom: "atencao",
-          texto: `A autorização do Nubank vence ${dias <= 0 ? "hoje" : `em ${dia.slice(8, 10)}/${dia.slice(5, 7)}`}. Renove em meu.pluggy.ai para não parar.`,
+          texto: `A autorização de um dos bancos vence ${dias <= 0 ? "hoje" : `em ${dia.slice(8, 10)}/${dia.slice(5, 7)}`}. Renove em meu.pluggy.ai para não parar.`,
         },
       };
     }
   }
   return { linha, aviso: null };
+}
+
+/** "Itaú (conta) · Nubank (conta e cartão)" */
+export function textoBancos(bancos: EstadoSync["bancos"]): string | null {
+  if (bancos.length === 0) return null;
+  const nome = (t: "cartao" | "conta") => (t === "cartao" ? "cartão" : "conta");
+  return bancos.map((b) => `${b.banco} (${b.tipos.map(nome).join(" e ")})`).join(" · ");
 }

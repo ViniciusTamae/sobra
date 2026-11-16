@@ -77,7 +77,7 @@ Sem isso o import de arquivo continua sendo o caminho. Com isso, os gastos entra
 1. Crie a conta em **meu.pluggy.ai** e conecte o Nubank (Open Finance). A autorização vale **1 ano**; o painel de Ajustes avisa 15 dias antes de vencer.
 2. Entre em **dashboard.pluggy.ai** com a mesma conta. Em *Customization → Connectors* confira que o conector **MeuPluggy** está ligado.
 3. *Applications* → a sua aplicação → **Demo → Connect Account** → escolha **MeuPluggy** (não o Nubank) e entre com a conta do Meu Pluggy.
-4. Em *Connected Items*, clique no item e copie o **id** → `PLUGGY_ITEM_ID`. Na lista de *Applications* copie o **Client ID**; o **Client Secret** aparece uma vez só (se perder, gere outro).
+4. Em *Connected Items*, clique no item e copie o **id** → `PLUGGY_ITEM_ID`. Cada banco do Meu Pluggy vira um item: para vários bancos, repita o passo 3 e junte os ids com vírgula (`PLUGGY_ITEM_ID=id-do-nubank,id-do-itau`). Cada banco ganha a própria conta no app; Pix entre contas suas (mesmo CPF) não conta como gasto nem entrada. Na lista de *Applications* copie o **Client ID**; o **Client Secret** aparece uma vez só (se perder, gere outro).
 5. Gere o segredo do cron: `openssl rand -hex 32` → `CRON_SECRET`.
 6. Cadastre as quatro no `.env.local` e na Vercel (*Sensitive*). Para testar local: Ajustes → **Sincronizar agora**.
 

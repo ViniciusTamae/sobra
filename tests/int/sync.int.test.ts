@@ -7,7 +7,7 @@ import { lerExtrato } from "@/lib/parse";
 import { importar, type EntradaImportacao } from "@/lib/importar";
 import { estadoSync, sincronizar } from "@/lib/sync";
 import { _esquecerChave } from "@/lib/pluggy";
-import { diasAntes } from "@/lib/pluggy-mapa";
+import { diasAntes, vencimentoDaCompra } from "@/lib/pluggy-mapa";
 import { hojeSP } from "@/lib/format";
 import { db } from "@/lib/db";
 
@@ -15,7 +15,7 @@ import { db } from "@/lib/db";
 
 const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
 
-type Tx = { id: string; description: string; amount: number; date: string; type?: string };
+type Tx = { id: string; description: string; amount: number; date: string; type?: string; paymentData?: unknown };
 type Cenario = {
   item?: Record<string, unknown>;
   auth?: number;
@@ -23,9 +23,12 @@ type Cenario = {
   conta?: Tx[];
   vencimentoAberta?: string | null;
   bills?: { id: string; dueDate: string }[];
+  itau?: Tx[];
 };
 let cenario: Cenario = {};
 const pedidos: string[] = [];
+/** dateFrom pedido por conta do Pluggy (para conferir o histórico completo na 1ª vez). */
+const desdes: Record<string, string[]> = {};
 
 const json = (status: number, obj: unknown) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
 
@@ -35,18 +38,23 @@ function pluggyFalso(url: string | URL | Request, init?: RequestInit) {
   if (u.pathname === "/auth") return json(cenario.auth ?? 200, { apiKey: "k" });
   if ((init?.headers as Record<string, string>)?.["X-API-KEY"] !== "k") return json(403, {});
   if (u.pathname === "/items/item-1") return json(200, { id: "item-1", status: "UPDATED", executionStatus: "SUCCESS", lastUpdatedAt: "2026-11-15T08:00:00Z", consentExpiresAt: "2027-06-01T00:00:00Z", ...cenario.item });
+  if (u.pathname === "/items/item-2") return json(200, { id: "item-2", status: "UPDATED", executionStatus: "SUCCESS", lastUpdatedAt: "2026-11-15T08:00:00Z", consentExpiresAt: "2027-05-01T00:00:00Z" });
+  if (u.pathname === "/accounts" && u.searchParams.get("itemId") === "item-2")
+    return json(200, { results: [{ id: "b2", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "itau" }] });
   if (u.pathname === "/accounts")
     return json(200, {
       results: [
-        { id: "c1", type: "CREDIT", subtype: "CREDIT_CARD", creditData: { balanceDueDate: cenario.vencimentoAberta ?? null } },
-        { id: "b1", type: "BANK", subtype: "CHECKING_ACCOUNT" },
-        { id: "s1", type: "BANK", subtype: "SAVINGS_ACCOUNT" },
+        { id: "c1", type: "CREDIT", subtype: "CREDIT_CARD", name: "platinum", creditData: { balanceDueDate: cenario.vencimentoAberta ?? null } },
+        { id: "b1", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Nu Pagamentos S.A. - Instituição de Pagamento" },
+        { id: "s1", type: "BANK", subtype: "SAVINGS_ACCOUNT", name: "Nu Pagamentos S.A." },
       ],
     });
   if (u.pathname === "/bills") return json(200, { results: cenario.bills ?? [] });
   if (u.pathname === "/v2/transactions") {
-    const conta = u.searchParams.get("accountId");
-    return json(200, { results: conta === "c1" ? (cenario.cartao ?? []) : conta === "b1" ? (cenario.conta ?? []) : [], next: null });
+    const conta = u.searchParams.get("accountId") ?? "";
+    (desdes[conta] ??= []).push(u.searchParams.get("dateFrom") ?? "");
+    const r = conta === "c1" ? cenario.cartao : conta === "b1" ? cenario.conta : conta === "b2" ? cenario.itau : [];
+    return json(200, { results: r ?? [], next: null });
   }
   return json(404, {});
 }
@@ -73,8 +81,12 @@ beforeEach(async () => {
   delete process.env.CLOUDFLARE_ACCOUNT_ID; // IA desligada: o que as regras não pegam fica "sem categoria"
   cenario = {};
   pedidos.length = 0;
+  for (const k of Object.keys(desdes)) delete desdes[k];
   _esquecerChave();
   await admin`truncate transacoes, importacoes, regras, fixos, sincronizacoes restart identity cascade`;
+  // Contas como no seed: só as do Nubank e Dinheiro, sem ligação com o Pluggy
+  await admin`delete from contas where nome not in ('Nubank cartão', 'Nubank conta', 'Dinheiro')`;
+  await admin`update contas set pluggy_hash = null, historico_completo = false`;
 });
 
 afterAll(async () => {
@@ -83,6 +95,91 @@ afterAll(async () => {
   await admin.end();
   await db().end();
   globalThis.__sobraDb = undefined;
+});
+
+const CPF = { payer: { documentNumber: { value: "111.222.333-44" } }, receiver: { documentNumber: { value: "111.222.333-44" } } };
+
+describe("vários bancos", () => {
+  beforeEach(() => {
+    process.env.PLUGGY_ITEM_ID = "item-1,item-2";
+  });
+
+  it("Itaú vira uma conta própria; o Nubank continua nas contas que já existiam", async () => {
+    cenario = {
+      conta: [{ id: "n1", description: "Mercado Exemplo", amount: -40, date: dia(2), type: "DEBIT" }],
+      itau: [{ id: "i1", description: "Padaria Exemplo", amount: -12, date: dia(2), type: "DEBIT" }],
+    };
+    expect(await sincronizar("cron")).toMatchObject({ situacao: "ok", inseridas: 2, consentimentoAte: "2027-05-01T00:00:00Z" });
+    const contas = await admin<{ nome: string; banco: string | null; tipo: string; ligada: boolean; n: number }[]>`
+      select c.nome, c.banco, c.tipo, c.pluggy_hash is not null as ligada, count(t.id)::int as n
+        from contas c left join transacoes t on t.conta_id = c.id group by c.id order by c.id`;
+    expect(contas).toEqual([
+      { nome: "Nubank cartão", banco: "Nubank", tipo: "cartao", ligada: true, n: 0 },
+      { nome: "Nubank conta", banco: "Nubank", tipo: "conta", ligada: true, n: 1 },
+      { nome: "Dinheiro", banco: null, tipo: "conta", ligada: false, n: 0 },
+      { nome: "Itaú conta", banco: "Itaú", tipo: "conta", ligada: true, n: 1 },
+    ]);
+    // O id do Pluggy não fica em claro
+    const [{ hash }] = await admin`select pluggy_hash as hash from contas where banco = 'Itaú'`;
+    expect(hash).toMatch(/^[0-9a-f]{64}$/); // HMAC, não o id "b2"
+    // De novo: nada duplica e não cria outra conta
+    expect((await sincronizar("cron")).inseridas).toBe(0);
+    expect(await contar(admin`select count(*)::int as n from contas`)).toBe(4);
+    const e = await estadoSync();
+    expect(e.bancos).toEqual([
+      { banco: "Itaú", tipos: ["conta"] },
+      { banco: "Nubank", tipos: ["conta", "cartao"] },
+    ]);
+  });
+
+  it("conta corrente busca o histórico inteiro na 1ª vez; depois, só 30 dias (o cartão sempre 30)", async () => {
+    await sincronizar("cron");
+    await sincronizar("cron");
+    expect(desdes.b1).toEqual([diasAntes(hojeSP(), 365), diasAntes(hojeSP(), 30)]);
+    expect(desdes.b2).toEqual([diasAntes(hojeSP(), 365), diasAntes(hojeSP(), 30)]);
+    expect(desdes.c1).toEqual([diasAntes(hojeSP(), 30), diasAntes(hojeSP(), 30)]);
+  });
+
+  it("Pix do Nubank para o Itaú (mesmo CPF): nem gasto nem entrada; o resto conta normal", async () => {
+    cenario = {
+      conta: [
+        { id: "n1", description: "Transferência enviada pelo Pix - EU MESMO", amount: -500, date: dia(3), type: "DEBIT", paymentData: CPF },
+        { id: "n2", description: "Transferência recebida pelo Pix - CLIENTE EXEMPLO", amount: 2000, date: dia(3), type: "CREDIT", paymentData: { payer: { documentNumber: { value: "99.888.777/0001-66" } }, receiver: CPF.receiver } },
+      ],
+      itau: [
+        { id: "i1", description: "PIX RECEBIDO EU MESMO", amount: 500, date: dia(3), type: "CREDIT", paymentData: CPF },
+        { id: "i2", description: "Padaria Exemplo", amount: -12, date: dia(2), type: "DEBIT" },
+      ],
+    };
+    await sincronizar("cron");
+    const { listarTransacoes } = await import("@/lib/transacoes");
+    const { filtrarVisao, resumirExtrato } = await import("@/lib/visoes");
+    const meses = [...new Set([dia(3), dia(2)].map((d) => d.slice(0, 7)))];
+    const lista = (await Promise.all(meses.map((mes) => listarTransacoes({ mes })))).flat();
+    const transf = lista.filter((t) => t.entreContas);
+    expect(transf.map((t) => [t.contaBanco, t.valorCentavos, t.ignorarNoTotal]).sort()).toEqual([
+      ["Itaú", 50000, true],
+      ["Nubank", -50000, true],
+    ]);
+    expect(filtrarVisao(lista, "entradas").map((t) => t.valorCentavos)).toEqual([200000]);
+    expect(filtrarVisao(lista, "gastos").map((t) => t.valorCentavos)).toEqual([-1200]);
+    expect(resumirExtrato(lista)).toMatchObject({ entrouCentavos: 200000, gastouCentavos: 1200, entreContasCentavos: 0 });
+  });
+
+  it("transferência que já veio pelo CSV do Nubank: o sync reconhece e marca a linha do arquivo", async () => {
+    const r = lerExtrato("conta.csv", readFileSync(new URL("../fixtures/nubank-conta-exemplo.csv", import.meta.url), "utf8"));
+    await importar({ arquivo: "conta.csv", tipo: r.tipo, formato: r.formato, faturaAberta: false, transacoes: r.transacoes });
+    // "Transferência enviada pelo Pix - M SILVA" (10/10, −700,00): no Pluggy, com o seu CPF dos dois lados
+    cenario.conta = [{ id: "n9", description: "Pix enviado", amount: -700, date: "2026-10-10T13:00:00.000Z", type: "DEBIT", paymentData: CPF }];
+    expect((await sincronizar("cron")).inseridas).toBe(0);
+    const [linha] = await admin`select entre_contas, ignorar_no_total from transacoes where data = '2026-10-10'`;
+    expect(linha).toEqual({ entre_contas: true, ignorar_no_total: true });
+  });
+
+  it("um banco com autorização vencida não impede o outro", async () => {
+    cenario = { item: { status: "LOGIN_ERROR", error: { code: "USER_AUTHORIZATION_EXPIRED" } }, itau: [{ id: "i1", description: "Padaria Exemplo", amount: -12, date: dia(2), type: "DEBIT" }] };
+    expect(await sincronizar("cron")).toMatchObject({ situacao: "reconectar", inseridas: 1 });
+  });
 });
 
 describe("sincronizar", () => {
@@ -104,8 +201,8 @@ describe("sincronizar", () => {
     const linhas = await admin<{ mes_referencia: string; descricao_original_cifrada: string; ignorar_no_total: boolean; tipo: string }[]>`
       select t.mes_referencia, t.descricao_original_cifrada, t.ignorar_no_total, c.tipo from transacoes t join contas c on c.id = t.conta_id order by t.id`;
     expect(linhas.map((l) => [l.tipo, l.mes_referencia])).toEqual([
-      ["cartao", "2026-12"],
-      ["cartao", "2026-11"],
+      ["cartao", vencimentoDaCompra(dia(1).slice(0, 10), 6).slice(0, 7)], // pela data e o dia 6
+      ["cartao", "2026-11"], // pela fatura dela (billId)
       ["conta", dia(1).slice(0, 7)],
     ]);
     expect(linhas.every((l) => !l.descricao_original_cifrada.includes("Netflix"))).toBe(true);
@@ -113,7 +210,7 @@ describe("sincronizar", () => {
     const imps = await admin<{ formato: string; vencimento: string | null; fatura_aberta: boolean }[]>`
       select formato, to_char(vencimento, 'YYYY-MM-DD') as vencimento, fatura_aberta from importacoes order by id`;
     expect(imps).toEqual([
-      { formato: "pluggy", vencimento: "2026-12-06", fatura_aberta: true },
+      { formato: "pluggy", vencimento: vencimentoDaCompra(hojeSP(), 6), fatura_aberta: true },
       { formato: "pluggy", vencimento: null, fatura_aberta: false },
     ]);
     // Cada execução registrada, sem nada sensível
@@ -173,6 +270,22 @@ describe("sincronizar", () => {
     cenario.item = {};
     expect(await sincronizar("cron")).toMatchObject({ inseridas: 0, removidas: 1 });
     expect(await contar()).toBe(doArquivo + 2);
+  });
+
+  it("parcelas futuras não entram (e as que entraram antes saem no próximo sync)", async () => {
+    const futura = `${diasAntes(hojeSP(), -25)}T03:00:00.000Z`;
+    cenario.cartao = [
+      { id: "h1", description: "Loja Parcelada", amount: 50, date: dia(1) },
+      { id: "h2", description: "Loja Parcelada", amount: 50, date: futura },
+    ];
+    expect((await sincronizar("cron")).inseridas).toBe(1);
+    // Simula a linha futura gravada por uma versão antiga do sync: o próximo sync tira
+    const [imp] = await admin`select id from importacoes where formato = 'pluggy'`;
+    await admin`insert into transacoes (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, origem_categoria, precisa_revisao, ignorar_no_total, importacao_id, hash, mes_referencia)
+                select ${futura.slice(0, 10)}, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, origem_categoria, precisa_revisao, ignorar_no_total, importacao_id, 'hash-futuro', mes_referencia
+                  from transacoes where importacao_id = ${imp.id} limit 1`;
+    expect(await sincronizar("cron")).toMatchObject({ inseridas: 0, removidas: 1 });
+    expect(await contar()).toBe(1);
   });
 
   it("autorização vencida: 'reconectar', não lê nem apaga nada", async () => {

@@ -114,19 +114,28 @@ export type Database = {
       };
       contas: {
         Row: {
+          banco: string | null;
+          historico_completo: boolean;
           id: number;
           nome: string;
+          pluggy_hash: string | null;
           tipo: string;
         };
         ComputedFields: never;
         Insert: {
+          banco?: string | null;
+          historico_completo?: boolean;
           id?: number;
           nome: string;
+          pluggy_hash?: string | null;
           tipo: string;
         };
         Update: {
+          banco?: string | null;
+          historico_completo?: boolean;
           id?: number;
           nome?: string;
+          pluggy_hash?: string | null;
           tipo?: string;
         };
         Relationships: [];
@@ -332,6 +341,43 @@ export type Database = {
         };
         Relationships: [];
       };
+      sincronizacoes: {
+        Row: {
+          atualizado_no_banco_em: string | null;
+          consentimento_ate: string | null;
+          erro: string | null;
+          id: number;
+          iniciado_em: string;
+          inseridas: number;
+          origem: string;
+          removidas: number;
+          situacao: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          atualizado_no_banco_em?: string | null;
+          consentimento_ate?: string | null;
+          erro?: string | null;
+          id?: number;
+          iniciado_em?: string;
+          inseridas?: number;
+          origem: string;
+          removidas?: number;
+          situacao: string;
+        };
+        Update: {
+          atualizado_no_banco_em?: string | null;
+          consentimento_ate?: string | null;
+          erro?: string | null;
+          id?: number;
+          iniciado_em?: string;
+          inseridas?: number;
+          origem?: string;
+          removidas?: number;
+          situacao?: string;
+        };
+        Relationships: [];
+      };
       transacoes: {
         Row: {
           alternativas_ia: number[] | null;
@@ -342,6 +388,7 @@ export type Database = {
           data: string;
           descricao_cifrada: string;
           descricao_original_cifrada: string;
+          entre_contas: boolean;
           hash: string;
           id: number;
           ignorar_no_total: boolean;
@@ -361,6 +408,7 @@ export type Database = {
           data: string;
           descricao_cifrada: string;
           descricao_original_cifrada: string;
+          entre_contas?: boolean;
           hash: string;
           id?: number;
           ignorar_no_total?: boolean;
@@ -379,6 +427,7 @@ export type Database = {
           data?: string;
           descricao_cifrada?: string;
           descricao_original_cifrada?: string;
+          entre_contas?: boolean;
           hash?: string;
           id?: number;
           ignorar_no_total?: boolean;

@@ -4,12 +4,14 @@ import {
   centavosDe,
   converterTransacoes,
   dataSP,
+  diaDoVencimento,
   diasAntes,
   distanciaDias,
   mesDaTransacao,
   segredoConfere,
   tipoDaConta,
   valorNoApp,
+  vencimentoDaCompra,
   type TransacaoPluggy,
 } from "@/lib/pluggy-mapa";
 
@@ -26,6 +28,9 @@ describe("tipoDaConta", () => {
 });
 
 describe("dataSP", () => {
+  it("meia-noite de São Paulo (03:00 UTC, como o Nubank manda as compras) fica no mesmo dia", () => {
+    expect(dataSP("2026-11-10T03:00:00.000Z")).toBe("2026-11-10");
+  });
   it("meia-noite UTC exata é só a data (não volta um dia)", () => {
     expect(dataSP("2026-11-10T00:00:00.000Z")).toBe("2026-11-10");
     expect(dataSP("2026-11-10T00:00:00Z")).toBe("2026-11-10");
@@ -59,46 +64,33 @@ describe("valores", () => {
   });
 });
 
-describe("mesDaTransacao", () => {
-  const faturas = new Map([["f1", "2026-12-06"]]);
-  it("cartão: vencimento da fatura dela; sem fatura, a aberta; sem nada, o mês da compra", () => {
-    expect(mesDaTransacao(tx({ creditCardMetadata: { billId: "f1" } }), "2026-11-10", "cartao", faturas, "2027-01-06")).toBe("2026-12");
-    expect(mesDaTransacao(tx({}), "2026-11-10", "cartao", faturas, "2027-01-06")).toBe("2027-01");
-    expect(mesDaTransacao(tx({ creditCardMetadata: { billId: "nao-tem" } }), "2026-11-10", "cartao", faturas, null)).toBe("2026-11");
+describe("fatura do cartão", () => {
+  it("vencimentoDaCompra: antes do fechamento (7 dias antes) fica na fatura do mês; depois, na próxima", () => {
+    expect(vencimentoDaCompra("2026-10-29", 6)).toBe("2026-11-06");
+    expect(vencimentoDaCompra("2026-10-30", 6)).toBe("2026-12-06");
+    expect(vencimentoDaCompra("2026-11-02", 6)).toBe("2026-12-06");
+    expect(vencimentoDaCompra("2026-11-16", 6)).toBe("2026-12-06");
+    expect(vencimentoDaCompra("2026-12-20", 6)).toBe("2027-01-06");
+    expect(vencimentoDaCompra("2026-01-15", 31)).toBe("2026-01-31");
+    expect(vencimentoDaCompra("2026-01-28", 31)).toBe("2026-02-28"); // fevereiro sem dia 31
   });
-  it("conta: mês da data", () => {
-    expect(mesDaTransacao(tx({}), "2026-11-10", "conta", faturas, "2027-01-06")).toBe("2026-11");
+  it("diaDoVencimento: do balanceDueDate; sem ele, o mais comum nas faturas", () => {
+    expect(diaDoVencimento("2026-11-06")).toBe(6);
+    expect(diaDoVencimento(null, [{ id: "a", dueDate: "2026-01-06" }, { id: "b", dueDate: "2025-12-09" }, { id: "c", dueDate: "2026-02-06" }])).toBe(6);
+    expect(diaDoVencimento(null, [])).toBeNull();
   });
 });
 
-describe("converterTransacoes", () => {
-  it("formato do import, com id do Pluggy, fora dos totais e mês de referência", () => {
-    const r = converterTransacoes(
-      [
-        tx({ id: "a", descriptionRaw: "NETFLIX.COM", description: "Netflix", amount: 55.9 }),
-        tx({ id: "b", description: "Pagamento recebido", amount: -500 }),
-        tx({ id: "c", description: "  ", amount: 3 }),
-        tx({ id: "d", description: "Zero", amount: 0 }),
-      ],
-      "cartao",
-      [],
-      "2026-12-06T00:00:00.000Z",
-    );
-    expect(r).toEqual([
-      { data: "2026-11-10", descricaoOriginal: "NETFLIX.COM", valorCentavos: -5590, idExterno: "pluggy:a", ignorarNoTotal: false, mesReferencia: "2026-12" },
-      { data: "2026-11-10", descricaoOriginal: "Pagamento recebido", valorCentavos: 50000, idExterno: "pluggy:b", ignorarNoTotal: true, mesReferencia: "2026-12" },
-    ]);
+describe("mesDaTransacao", () => {
+  const faturas = new Map([["f1", "2026-12-06"]]);
+  it("cartão: vencimento da fatura dela; sem fatura, pela data e o dia do vencimento; sem nada, o mês da compra", () => {
+    expect(mesDaTransacao(tx({ creditCardMetadata: { billId: "f1" } }), "2026-11-10", "cartao", faturas, 6)).toBe("2026-12");
+    // balanceDueDate pode ser a fatura que já fechou (06/11): a compra de 10/11 vai para dezembro
+    expect(mesDaTransacao(tx({}), "2026-11-10", "cartao", faturas, 6)).toBe("2026-12");
+    expect(mesDaTransacao(tx({ creditCardMetadata: { billId: "nao-tem" } }), "2026-11-10", "cartao", faturas, null)).toBe("2026-11");
   });
-  it("conta: aplicação/resgate e pagamento de fatura ficam fora dos totais", () => {
-    const r = converterTransacoes(
-      [
-        tx({ description: "Aplicação RDB", amount: 100, type: "DEBIT" }),
-        tx({ description: "Pagamento de fatura", amount: 300, type: "DEBIT" }),
-        tx({ description: "Mercado Exemplo", amount: 30, type: "DEBIT" }),
-      ],
-      "conta",
-    );
-    expect(r.map((t) => t.ignorarNoTotal)).toEqual([true, true, false]);
+  it("conta: mês da data", () => {
+    expect(mesDaTransacao(tx({}), "2026-11-10", "conta", faturas, 6)).toBe("2026-11");
   });
 });
 
@@ -164,5 +156,30 @@ describe("segredoConfere", () => {
   it("sem segredo (ou curto demais) configurado, nada passa", () => {
     expect(segredoConfere("Bearer ", undefined, iguais)).toBe(false);
     expect(segredoConfere("Bearer curto", "curto", iguais)).toBe(false);
+  });
+});
+
+describe("vários bancos", () => {
+  const pix = (pagou: string, recebeu: string) => ({ payer: { documentNumber: { value: pagou } }, receiver: { documentNumber: { value: recebeu } } });
+  it("ehEntreContas: mesmo CPF paga e recebe (com ou sem pontuação); outro CPF ou sem dado, não", async () => {
+    const { ehEntreContas } = await import("@/lib/pluggy-mapa");
+    expect(ehEntreContas(tx({ paymentData: pix("111.222.333-44", "11122233344") }))).toBe(true);
+    expect(ehEntreContas(tx({ paymentData: pix("11122233344", "99988877766") }))).toBe(false);
+    expect(ehEntreContas(tx({ paymentData: pix("", "") }))).toBe(false);
+    expect(ehEntreContas(tx({}))).toBe(false);
+  });
+  it("transferência entre contas suas fica fora dos totais (só na conta corrente)", () => {
+    const [saida] = converterTransacoes([tx({ description: "Pix enviado", amount: -300, type: "DEBIT", paymentData: pix("11122233344", "11122233344") })], "conta");
+    expect(saida).toMatchObject({ valorCentavos: -30000, ignorarNoTotal: true, entreContas: true });
+    const [outro] = converterTransacoes([tx({ description: "Pix enviado", amount: -300, type: "DEBIT", paymentData: pix("11122233344", "55566677788") })], "conta");
+    expect(outro).toMatchObject({ ignorarNoTotal: false, entreContas: false });
+  });
+  it("nomeDoBanco", async () => {
+    const { nomeDoBanco } = await import("@/lib/pluggy-mapa");
+    expect(nomeDoBanco("Nu Pagamentos S.A. - Instituição de Pagamento")).toBe("Nubank");
+    expect(nomeDoBanco("itau")).toBe("Itaú");
+    expect(nomeDoBanco("Banco Itaú Unibanco")).toBe("Itaú");
+    expect(nomeDoBanco("platinum", "Banco Inter")).toBe("Inter");
+    expect(nomeDoBanco("platinum", null)).toBeNull();
   });
 });

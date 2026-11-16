@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { EstadoSync } from "@/lib/sync";
-import { gastosNovos, textoSync } from "@/lib/sync-texto";
+import { gastosNovos, textoBancos, textoSync } from "@/lib/sync-texto";
 
 /**
  * Painel "Sincronização" (Parte 6): última vez que os gastos entraram sozinhos, avisos do Meu Pluggy
@@ -14,6 +14,7 @@ export function Sincronizacao({ estado, hoje }: { estado: EstadoSync; hoje: stri
   const [pendente, startTransition] = useTransition();
   const [resposta, setResposta] = useState<string | null>(null);
   const { linha, aviso } = textoSync(estado, hoje);
+  const bancos = textoBancos(estado.bancos);
 
   function sincronizarAgora() {
     setResposta(null);
@@ -35,6 +36,11 @@ export function Sincronizacao({ estado, hoje }: { estado: EstadoSync; hoje: stri
       <p className="py-3 text-[14px]" data-testid="sync-linha">
         {linha}
       </p>
+      {bancos && (
+        <p className="-mt-1 pb-3 text-[14px] text-apagado" data-testid="sync-bancos">
+          Bancos: {bancos}
+        </p>
+      )}
       {aviso && (
         <p role="alert" className={`mb-3 text-[14px] font-semibold ${aviso.tom === "erro" ? "text-estouro" : ""}`}>
           {aviso.texto}

@@ -12,6 +12,8 @@ import type { TransacaoLida } from "@/lib/parse/tipos";
 
 export type ContaPluggy = {
   id: string;
+  name?: string | null;
+  marketingName?: string | null;
   type: "BANK" | "CREDIT" | string;
   subtype?: string | null;
   creditData?: { balanceDueDate?: string | null } | null;
@@ -26,14 +28,52 @@ export type TransacaoPluggy = {
   type?: "DEBIT" | "CREDIT" | string | null;
   status?: "PENDING" | "POSTED" | string | null;
   creditCardMetadata?: { billId?: string | null } | null;
+  operationType?: string | null;
+  paymentData?: {
+    payer?: { documentNumber?: { value?: string | null } | null } | null;
+    receiver?: { documentNumber?: { value?: string | null } | null } | null;
+  } | null;
 };
 
 export type FaturaPluggy = { id: string; dueDate: string };
 
-/** Transação lida + mês em que conta (cartão: mês do vencimento da fatura). */
-export type TransacaoSincronizada = TransacaoLida & { mesReferencia: string };
+/** Transação lida + mês em que conta (cartão: mês do vencimento da fatura) + se é entre contas suas. */
+export type TransacaoSincronizada = TransacaoLida & { mesReferencia: string; entreContas: boolean };
 
 const PAGAMENTO_FATURA = /PAGAMENTO (RECEBIDO|DE FATURA)/i;
+
+/**
+ * Transferência entre contas suas: o mesmo CPF/CNPJ paga e recebe (ex.: Pix do Nubank para o Itaú).
+ * O documento só é comparado aqui; nunca sai desta função nem é gravado.
+ */
+export function ehEntreContas(t: TransacaoPluggy): boolean {
+  const doc = (x?: { documentNumber?: { value?: string | null } | null } | null) => (x?.documentNumber?.value ?? "").replace(/\D/g, "");
+  const pagou = doc(t.paymentData?.payer);
+  return pagou.length >= 11 && pagou === doc(t.paymentData?.receiver);
+}
+
+const BANCOS: [RegExp, string][] = [
+  [/\bNU\b|NUBANK|NU PAGAMENTOS/, "Nubank"],
+  [/ITAU/, "Itaú"],
+  [/\bINTER\b/, "Inter"],
+  [/BRADESCO/, "Bradesco"],
+  [/SANTANDER/, "Santander"],
+  [/BANCO DO BRASIL|^BB\b/, "Banco do Brasil"],
+  [/CAIXA/, "Caixa"],
+  [/C6/, "C6"],
+  [/PICPAY/, "PicPay"],
+  [/MERCADO PAGO/, "Mercado Pago"],
+];
+
+/** Nome curto do banco a partir do nome da conta no Pluggy ("Nu Pagamentos S.A. …" → "Nubank", "itau" → "Itaú"). */
+export function nomeDoBanco(...nomes: (string | null | undefined)[]): string | null {
+  for (const n of nomes) {
+    if (!n) continue;
+    const d = n.normalize("NFD").replace(/\p{Diacritic}/gu, "").toUpperCase();
+    for (const [re, nome] of BANCOS) if (re.test(d)) return nome;
+  }
+  return null;
+}
 
 /** Cartão, conta corrente ou nada (poupança e outros ficam de fora: o app não tem onde pôr). */
 export function tipoDaConta(c: ContaPluggy): "cartao" | "conta" | null {
@@ -65,20 +105,63 @@ export function valorNoApp(t: TransacaoPluggy, tipo: "cartao" | "conta"): number
   return c;
 }
 
+/** O Nubank fecha a fatura 7 dias antes do vencimento: compra a partir do fechamento vai para a próxima. */
+export const DIAS_FECHAMENTO = 7;
+
+/** Dia do vencimento do cartão: o de balanceDueDate; sem ele, o mais comum entre as faturas. */
+export function diaDoVencimento(balanceDueDate: string | null | undefined, faturas: FaturaPluggy[] = []): number | null {
+  if (balanceDueDate) return Number(dataSP(balanceDueDate).slice(8, 10));
+  const conta = new Map<number, number>();
+  for (const f of faturas) {
+    const d = Number(dataSP(f.dueDate).slice(8, 10));
+    conta.set(d, (conta.get(d) ?? 0) + 1);
+  }
+  let melhor: number | null = null;
+  for (const [d, n] of conta) if (melhor === null || n > conta.get(melhor)!) melhor = d;
+  return melhor;
+}
+
+function dataNoMes(ano: number, mes: number, dia: number): string {
+  const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate(); // mes 1–12
+  const d = new Date(Date.UTC(ano, mes - 1, Math.min(dia, ultimo)));
+  return d.toISOString().slice(0, 10);
+}
+
 /**
- * Mês em que a transação conta. Cartão: vencimento da fatura dela (billId); sem fatura fechada,
- * a fatura aberta (balanceDueDate); sem nenhuma das duas, o mês da compra. Conta: o mês da data.
+ * Vencimento da fatura em que cai uma compra feita em `data` (AAAA-MM-DD), com vencimento todo dia `dia`.
+ * Ex. (vence dia 6, fecha dia 30/31): compra 29/10 → 06/11; compra 02/11 → 06/12.
+ * O balanceDueDate do Pluggy pode ser o da fatura que acabou de fechar; por isso o cálculo é pela data.
+ */
+export function vencimentoDaCompra(data: string, dia: number): string {
+  let ano = Number(data.slice(0, 4));
+  let mes = Number(data.slice(5, 7));
+  for (let i = 0; i < 3; i++) {
+    const venc = dataNoMes(ano, mes, dia);
+    if (data < diasAntes(venc, DIAS_FECHAMENTO)) return venc;
+    mes += 1;
+    if (mes > 12) {
+      mes = 1;
+      ano += 1;
+    }
+  }
+  return dataNoMes(ano, mes, dia);
+}
+
+/**
+ * Mês em que a transação conta. Cartão: vencimento da fatura dela (billId); sem fatura conhecida,
+ * a fatura calculada pela data da compra e o dia do vencimento; sem nada disso, o mês da compra.
+ * Conta: o mês da data.
  */
 export function mesDaTransacao(
   t: TransacaoPluggy,
   data: string,
   tipo: "cartao" | "conta",
   faturas: Map<string, string>,
-  vencimentoAberta: string | null,
+  diaVencimento: number | null,
 ): string {
   if (tipo !== "cartao") return data.slice(0, 7);
   const billId = t.creditCardMetadata?.billId;
-  const venc = (billId && faturas.get(billId)) || vencimentoAberta;
+  const venc = (billId && faturas.get(billId)) || (diaVencimento ? vencimentoDaCompra(data, diaVencimento) : null);
   return (venc ?? data).slice(0, 7);
 }
 
@@ -87,23 +170,24 @@ export function converterTransacoes(
   lista: TransacaoPluggy[],
   tipo: "cartao" | "conta",
   faturas: FaturaPluggy[] = [],
-  vencimentoAberta: string | null = null,
+  diaVencimento: number | null = null,
 ): TransacaoSincronizada[] {
   const venc = new Map(faturas.map((f) => [f.id, dataSP(f.dueDate)]));
-  const aberta = vencimentoAberta ? dataSP(vencimentoAberta) : null;
   const saida: TransacaoSincronizada[] = [];
   for (const t of lista) {
     const descricao = (t.descriptionRaw || t.description || "").trim().slice(0, 300);
     const valor = valorNoApp(t, tipo);
     if (!descricao || valor === 0) continue;
     const data = dataSP(t.date);
+    const entreContas = tipo === "conta" && ehEntreContas(t);
     saida.push({
       data,
       descricaoOriginal: descricao,
       valorCentavos: valor,
       idExterno: `pluggy:${t.id}`.slice(0, 120),
-      ignorarNoTotal: PAGAMENTO_FATURA.test(descricao) || (tipo === "conta" && ehMovimentoInvestimento(descricao)),
-      mesReferencia: mesDaTransacao(t, data, tipo, venc, aberta),
+      ignorarNoTotal: entreContas || PAGAMENTO_FATURA.test(descricao) || (tipo === "conta" && ehMovimentoInvestimento(descricao)),
+      mesReferencia: mesDaTransacao(t, data, tipo, venc, diaVencimento),
+      entreContas,
     });
   }
   return saida;

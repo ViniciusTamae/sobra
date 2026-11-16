@@ -19,10 +19,11 @@ insert into categorias (nome, cor, tipo, ordem) values
   ('Receita PJ',            '#3F6E3E', 'receita',  14),
   ('Outros',                '#A39A8A', 'variavel', 99);
 
-insert into contas (nome, tipo) values
-  ('Nubank cartão', 'cartao'),
-  ('Nubank conta',  'conta'),
-  ('Dinheiro',      'conta');   -- gastos em espécie lançados com "+ Gasto"
+insert into contas (nome, tipo, banco) values
+  ('Nubank cartão', 'cartao', 'Nubank'),
+  ('Nubank conta',  'conta',  'Nubank'),
+  ('Dinheiro',      'conta',  null);   -- gastos em espécie lançados com "+ Gasto"
+-- Outros bancos (Itaú…) entram sozinhos pela sincronização (lib/sync.ts).
 
 -- Os valores são cifrados, então quem grava é o app (meses_reserva = 6 e reserva = 0 na primeira
 -- leitura, Parte 3): o SQL não tem a chave de criptografia.

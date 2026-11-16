@@ -20,12 +20,24 @@ async function comBanco<T>(f: (admin: postgres.Sql) => Promise<T>): Promise<T> {
   }
 }
 
+async function limpar() {
+  await comBanco(async (a) => {
+    await a`truncate transacoes, importacoes, regras, fixos, analises, sincronizacoes restart identity cascade`;
+    // Contas como no seed (as do Itaú nascem no sync)
+    await a`delete from contas where nome not in ('Nubank cartão', 'Nubank conta', 'Dinheiro')`;
+    await a`update contas set pluggy_hash = null, historico_completo = false`;
+  });
+}
+
 test.beforeEach(async () => {
   await modoPluggy("normal");
-  await comBanco((a) => a`truncate transacoes, importacoes, regras, fixos, analises, sincronizacoes restart identity cascade`);
+  await limpar();
 });
 
-test.afterAll(() => modoPluggy("normal"));
+test.afterAll(async () => {
+  await modoPluggy("normal");
+  await limpar();
+});
 
 test("Ajustes pelo menu → Sincronizar agora: os lançamentos entram uma vez só e aparecem em Gastos", async ({ page }) => {
   await entrar(page, EMAIL_TESTE);
@@ -37,8 +49,9 @@ test("Ajustes pelo menu → Sincronizar agora: os lançamentos entram uma vez s�
   await expect(painel.getByText("Ainda não sincronizou. Roda sozinha todo dia às 6h.")).toBeVisible();
 
   await painel.getByRole("button", { name: "Sincronizar agora" }).click();
-  await expect(painel.getByText("Pronto: 3 lançamentos novos.")).toBeVisible();
-  await expect(painel.getByTestId("sync-linha")).toHaveText(/^Última: hoje às \d\d:\d\d · 3 lançamentos novos$/);
+  await expect(painel.getByText("Pronto: 6 lançamentos novos.")).toBeVisible();
+  await expect(painel.getByTestId("sync-linha")).toHaveText(/^Última: hoje às \d\d:\d\d · 6 lançamentos novos$/);
+  await expect(painel.getByTestId("sync-bancos")).toHaveText("Bancos: Itaú (conta) · Nubank (conta e cartão)");
 
   // De novo: nada duplica
   await painel.getByRole("button", { name: "Sincronizar agora" }).click();
@@ -46,7 +59,7 @@ test("Ajustes pelo menu → Sincronizar agora: os lançamentos entram uma vez s�
   const linhas = await comBanco((a) => a<{ n: number; mes: string }[]>`
     select count(*)::int as n, max(mes_referencia) as mes from transacoes t join contas c on c.id = t.conta_id where c.tipo = 'cartao'`);
   expect(linhas[0].n).toBe(2);
-  expect(await comBanco(async (a) => (await a`select count(*)::int as n from transacoes`)[0].n)).toBe(3);
+  expect(await comBanco(async (a) => (await a`select count(*)::int as n from transacoes`)[0].n)).toBe(6);
 
   // A compra do cartão conta no mês da fatura aberta
   await page.goto(`/gastos?mes=${linhas[0].mes}`);
@@ -59,8 +72,11 @@ test("autorização vencida no Meu Pluggy: aviso para reconectar, sem erro", asy
   await page.goto("/ajustes");
   const painel = page.getByRole("region", { name: "SINCRONIZAÇÃO AUTOMÁTICA" });
   await painel.getByRole("button", { name: "Sincronizar agora" }).click();
-  await expect(painel.getByRole("alert")).toContainText("A autorização do Nubank no Meu Pluggy venceu ou foi revogada");
-  expect(await comBanco(async (a) => (await a`select count(*)::int as n from transacoes`)[0].n)).toBe(0);
+  await expect(painel.getByRole("alert")).toContainText("A autorização de um dos bancos no Meu Pluggy venceu ou foi revogada");
+  // O Nubank (vencido) não lê nada; o Itaú segue normal
+  const porBanco = await comBanco((a) => a<{ banco: string; n: number }[]>`
+    select c.banco, count(*)::int as n from transacoes t join contas c on c.id = t.conta_id group by 1 order by 1`);
+  expect(porBanco).toEqual([{ banco: "Itaú", n: 2 }]);
 });
 
 test("/api/sync: o cron só passa com o CRON_SECRET; o botão exige sessão", async ({ request }) => {
@@ -69,7 +85,45 @@ test("/api/sync: o cron só passa com o CRON_SECRET; o botão exige sessão", as
   expect((await request.post("/api/sync")).status()).toBe(401);
   const ok = await request.get("/api/sync", { headers: { Authorization: `Bearer ${CRON_SECRET_TESTE}` } });
   expect(ok.status()).toBe(200);
-  expect(await ok.json()).toMatchObject({ situacao: "ok", inseridas: 3 });
+  expect(await ok.json()).toMatchObject({ situacao: "ok", inseridas: 6 });
   const [{ origem }] = await comBanco((a) => a<{ origem: string }[]>`select origem from sincronizacoes order by id desc limit 1`);
   expect(origem).toBe("cron");
+});
+
+test("Itaú e Nubank em Gastos: filtro por banco, e o Pix entre as suas contas não vira gasto nem entrada", async ({ page, isMobile }) => {
+  await entrar(page, EMAIL_TESTE);
+  await page.goto("/ajustes");
+  await page.getByRole("region", { name: "SINCRONIZAÇÃO AUTOMÁTICA" }).getByRole("button", { name: "Sincronizar agora" }).click();
+  await expect(page.getByText("Pronto: 6 lançamentos novos.")).toBeVisible();
+  const [{ mes }] = await comBanco((a) => a<{ mes: string }[]>`select max(t.mes_referencia) as mes from transacoes t join contas c on c.id = t.conta_id where c.tipo = 'conta'`);
+
+  // Gastos: a compra do Itaú aparece com o banco; o Pix de 200 para o Itaú não é gasto
+  await page.goto(`/gastos?mes=${mes}`);
+  const bancos = page.getByRole("navigation", { name: "Banco" });
+  await expect(bancos.getByRole("link", { name: "Itaú" })).toBeVisible();
+  await expect(page.getByText("Mercado Itaú Exemplo").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/EU MESMO/i).filter({ visible: true })).toHaveCount(0);
+
+  // Só o Itaú
+  await bancos.getByRole("link", { name: "Itaú" }).click();
+  await expect(page).toHaveURL(/banco=Ita/);
+  await expect(page.getByText("Mercado Itaú Exemplo").filter({ visible: true }).first()).toBeVisible();
+
+  // Entradas: só a de 1.500 (o Pix que chegou no Itaú é seu)
+  await page.goto(`/gastos?mes=${mes}&ver=entradas`);
+  await expect(page.getByText("Transferência recebida").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/PIX RECEBIDO EU MESMO/i).filter({ visible: true })).toHaveCount(0);
+
+  // Extrato das duas contas: as transferências aparecem como "entre suas contas" e se anulam
+  await page.goto(`/gastos?mes=${mes}&ver=extrato`);
+  await expect(page.getByText("Entre suas contas · fora do total").filter({ visible: true })).toHaveCount(2);
+  if (isMobile) await expect(page.getByText("4 movimentos nas suas contas")).toBeVisible();
+  else await expect(page.getByRole("heading", { name: "Suas contas no mês" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Banco" }).getByRole("link", { name: "Nubank" }).click();
+  await expect(page.getByText("Entre suas contas · fora do total").filter({ visible: true })).toHaveCount(1);
+  if (isMobile) await expect(page.getByText("2 movimentos na conta Nubank")).toBeVisible();
+  else {
+    await expect(page.getByRole("heading", { name: "Conta Nubank no mês" })).toBeVisible();
+    await expect(page.getByText("Foi para outra conta sua")).toBeVisible();
+  }
 });

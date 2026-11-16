@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Transacao } from "@/lib/transacoes";
 import { ehMovimentoInvestimento } from "@/lib/parse/normalize";
 import { descricaoCurta } from "@/lib/padrao";
+import { bancosDa, rotuloConta } from "@/lib/visoes";
 import { dataCurta, diaComSemana, nomeMes, reais, valor } from "@/lib/format";
 import { CategoryDot } from "@/components/CategoryDot";
 import { Dialogo } from "./Dialogo";
@@ -38,6 +39,7 @@ function NomeCategoria({ t, convite = false }: { t: Transacao; convite?: boolean
 }
 
 function NomeCategoriaTexto({ t, convite = false }: { t: Transacao; convite?: boolean }) {
+  if (t.entreContas) return <span className="text-apagado">Entre suas contas · fora do total</span>;
   if (t.ignorarNoTotal) {
     if (ehMovimentoInvestimento(t.descricaoOriginal)) return <span className="text-apagado">{t.categoriaNome ?? "Investimento"} · fora do total</span>;
     return <span className="text-apagado">Pagamento da fatura</span>;
@@ -65,6 +67,8 @@ export function ListaDeGastos({
 }) {
   const router = useRouter();
   const [aberta, setAberta] = useState<Transacao | null>(null);
+  // Com mais de um banco na lista, cada linha diz de qual é ("Conta Itaú").
+  const variosBancos = bancosDa(transacoes).length > 1;
   const [confirmar, setConfirmar] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -224,6 +228,7 @@ export function ListaDeGastos({
                         <span className="block truncate text-[16px] font-semibold uppercase" title={t.descricaoOriginal}>{descricaoCurta(t.descricaoOriginal)}</span>
                         <span className="block text-[14px] text-apagado">
                           <NomeCategoria t={t} convite />
+                          {variosBancos && t.contaBanco && <span> · {t.contaBanco}</span>}
                         </span>
                       </span>
                       <span className={`valor text-[17px] font-bold ${t.valorCentavos > 0 ? "text-positivo" : ""} ${t.ignorarNoTotal ? "text-apagado" : ""}`}>
@@ -282,7 +287,7 @@ export function ListaDeGastos({
                   </span>
                 </span>
               </td>
-              <td className="truncate py-3.5 pr-3 text-apagado">{t.contaTipo === "cartao" ? "Cartão" : t.contaNome === "Dinheiro" ? "Dinheiro" : "Conta"}</td>
+              <td className="truncate py-3.5 pr-3 text-apagado">{rotuloConta(t, variosBancos)}</td>
               <td className={`valor py-3.5 pr-4 text-right font-bold ${t.valorCentavos > 0 ? "text-positivo" : ""} ${t.ignorarNoTotal ? "text-apagado" : ""}`}>
                 {sinal(t)}
                 {valor(t.valorCentavos)}

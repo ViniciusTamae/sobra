@@ -70,11 +70,39 @@ describe("visões da aba Gastos", () => {
       aplicadoCentavos: 299000,
       resgatadoCentavos: 300000,
       faturaPagaCentavos: 312045,
+      entreContasCentavos: 0,
       saldoCentavos: 159715,
     });
   });
 
   it("tipo de cada linha no extrato", () => {
     expect(LISTA.slice(0, 8).map(tipoNoExtrato)).toEqual(["entrada", "entrada", "resgate", "fatura", "aplicacao", "aplicacao", "gasto", "gasto"]);
+  });
+});
+
+describe("vários bancos", () => {
+  type T = Parameters<typeof import("@/lib/visoes").resumirExtrato>[0][number];
+  const linha = (p: Partial<T>): T => ({ data: "2026-11-10", descricaoOriginal: "x", valorCentavos: -1000, contaTipo: "conta", contaNome: "Nubank conta", contaBanco: "Nubank", categoriaId: null, ignorarNoTotal: false, ...p });
+  it("bancosDa, doBanco e rotuloConta", async () => {
+    const { bancosDa, doBanco, rotuloConta } = await import("@/lib/visoes");
+    const lista = [linha({}), linha({ contaNome: "Itaú conta", contaBanco: "Itaú" }), linha({ contaNome: "Dinheiro", contaBanco: null })];
+    expect(bancosDa(lista)).toEqual(["Itaú", "Nubank"]);
+    expect(doBanco(lista, "Itaú")).toHaveLength(1);
+    expect(doBanco(lista)).toHaveLength(3);
+    expect(rotuloConta(lista[1], true)).toBe("Conta Itaú");
+    expect(rotuloConta(lista[1], false)).toBe("Conta");
+    expect(rotuloConta({ contaTipo: "cartao", contaNome: "Nubank cartão", contaBanco: "Nubank" }, true)).toBe("Cartão Nubank");
+    expect(rotuloConta(lista[2], true)).toBe("Dinheiro");
+  });
+  it("extrato: transferência entre suas contas não é gasto nem entrada; nas duas contas juntas, some", async () => {
+    const { resumirExtrato, tipoNoExtrato, filtrarVisao } = await import("@/lib/visoes");
+    const saiu = linha({ valorCentavos: -50000, ignorarNoTotal: true, entreContas: true });
+    const entrou = linha({ valorCentavos: 50000, ignorarNoTotal: true, entreContas: true, contaNome: "Itaú conta", contaBanco: "Itaú" });
+    const r = resumirExtrato([saiu, entrou, linha({ valorCentavos: -2000 })]);
+    expect(r).toMatchObject({ entrouCentavos: 0, gastouCentavos: 2000, faturaPagaCentavos: 0, entreContasCentavos: 0, saldoCentavos: -2000 });
+    expect(resumirExtrato([saiu]).entreContasCentavos).toBe(-50000);
+    expect(tipoNoExtrato(saiu)).toBe("entre_contas");
+    expect(filtrarVisao([saiu, entrou], "entradas")).toEqual([]);
+    expect(filtrarVisao([saiu, entrou], "gastos")).toEqual([]);
   });
 });

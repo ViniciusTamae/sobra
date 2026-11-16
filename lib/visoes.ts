@@ -5,7 +5,7 @@ import { ehMovimentoInvestimento } from "@/lib/parse/normalize";
  *
  * - gastos:   só saídas (e estornos do cartão, que abatem gasto). Filtro por conta: cartão ou conta.
  * - entradas: dinheiro que entrou na conta (salário, Pix recebido). Sem resgates e sem pagamento de fatura.
- * - extrato:  tudo o que passou pela conta Nubank, em ordem — inclusive aplicações, resgates e o pagamento
+ * - extrato:  tudo o que passou pelas contas do banco (Nubank, Itaú…), em ordem — inclusive aplicações, resgates e o pagamento
  *             da fatura (que ficam fora dos totais de gasto/renda, mas aparecem aqui).
  */
 
@@ -19,9 +19,30 @@ export type TransacaoVisao = {
   valorCentavos: number;
   contaTipo: "cartao" | "conta";
   contaNome: string;
+  /** "Nubank", "Itaú"… (null/ausente: Dinheiro ou dado antigo). */
+  contaBanco?: string | null;
+  /** Transferência entre contas suas: fica fora dos totais e o extrato mostra à parte. */
+  entreContas?: boolean;
   categoriaId: number | null;
   ignorarNoTotal: boolean;
 };
+
+/** Bancos com movimento na lista (para o filtro "Todos · Nubank · Itaú"), na ordem em que aparecem. */
+export function bancosDa(lista: Pick<TransacaoVisao, "contaBanco">[]): string[] {
+  return [...new Set(lista.map((t) => t.contaBanco).filter((b): b is string => Boolean(b)))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+/** Só as linhas do banco pedido (sem banco: todas). */
+export function doBanco<T extends Pick<TransacaoVisao, "contaBanco">>(lista: T[], banco?: string): T[] {
+  return banco ? lista.filter((t) => t.contaBanco === banco) : lista;
+}
+
+/** "Cartão", "Conta Itaú", "Dinheiro"… (com o banco quando há mais de um). */
+export function rotuloConta(t: Pick<TransacaoVisao, "contaTipo" | "contaNome" | "contaBanco">, variosBancos: boolean): string {
+  if (t.contaNome === "Dinheiro") return "Dinheiro";
+  const base = t.contaTipo === "cartao" ? "Cartão" : "Conta";
+  return variosBancos && t.contaBanco ? `${base} ${t.contaBanco}` : base;
+}
 
 /** "Dinheiro" (gastos em espécie lançados à mão) é do tipo conta, mas não faz parte do extrato do banco. */
 const ehContaDoBanco = (t: TransacaoVisao) => t.contaTipo === "conta" && t.contaNome !== "Dinheiro";
@@ -44,14 +65,16 @@ export type ResumoExtrato = {
   aplicadoCentavos: number; // foi para o investimento/reserva (positivo)
   resgatadoCentavos: number; // voltou do investimento/reserva (positivo)
   faturaPagaCentavos: number; // pagamento da fatura do cartão (positivo)
+  entreContasCentavos: number; // transferências entre contas suas: o que entrou − o que saiu (0 com todas as contas)
   saldoCentavos: number; // soma de tudo: quanto a conta subiu (+) ou desceu (−) no período
 };
 
 export function resumirExtrato(lista: TransacaoVisao[]): ResumoExtrato {
-  const r: ResumoExtrato = { entrouCentavos: 0, gastouCentavos: 0, aplicadoCentavos: 0, resgatadoCentavos: 0, faturaPagaCentavos: 0, saldoCentavos: 0 };
+  const r: ResumoExtrato = { entrouCentavos: 0, gastouCentavos: 0, aplicadoCentavos: 0, resgatadoCentavos: 0, faturaPagaCentavos: 0, entreContasCentavos: 0, saldoCentavos: 0 };
   for (const t of lista.filter(ehContaDoBanco)) {
     r.saldoCentavos += t.valorCentavos;
-    if (t.ignorarNoTotal) {
+    if (t.entreContas) r.entreContasCentavos += t.valorCentavos;
+    else if (t.ignorarNoTotal) {
       if (ehMovimentoInvestimento(t.descricaoOriginal)) {
         if (t.valorCentavos < 0) r.aplicadoCentavos -= t.valorCentavos;
         else r.resgatadoCentavos += t.valorCentavos;
@@ -63,7 +86,8 @@ export function resumirExtrato(lista: TransacaoVisao[]): ResumoExtrato {
 }
 
 /** Tipo de cada linha do extrato, para a etiqueta. */
-export function tipoNoExtrato(t: TransacaoVisao): "entrada" | "gasto" | "aplicacao" | "resgate" | "fatura" {
+export function tipoNoExtrato(t: TransacaoVisao): "entrada" | "gasto" | "aplicacao" | "resgate" | "fatura" | "entre_contas" {
+  if (t.entreContas) return "entre_contas";
   if (t.ignorarNoTotal) {
     if (ehMovimentoInvestimento(t.descricaoOriginal)) return t.valorCentavos < 0 ? "aplicacao" : "resgate";
     return "fatura";

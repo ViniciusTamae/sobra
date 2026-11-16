@@ -38,7 +38,9 @@ export type EntradaImportacao = z.infer<typeof entradaImportacao>;
  */
 export type EntradaPipeline = Omit<EntradaImportacao, "formato" | "transacoes"> & {
   formato: "csv" | "ofx" | "pluggy";
-  transacoes: (EntradaImportacao["transacoes"][number] & { mesReferencia?: string })[];
+  /** Conta do app (o sync sabe qual é); sem ela, a do tipo no Nubank (o arquivo é sempre do Nubank). */
+  contaId?: number;
+  transacoes: (EntradaImportacao["transacoes"][number] & { mesReferencia?: string; entreContas?: boolean })[];
 };
 
 /**
@@ -69,8 +71,11 @@ const CTX = {
   hash: "transacoes.hash",
 } as const;
 
+/** Conta do Nubank do tipo pedido (o leitor de arquivos só entende o Nubank). */
 async function contaDoTipo(sql: postgres.Sql, tipo: "cartao" | "conta"): Promise<number> {
-  const [c] = await sql<{ id: number }[]>`select id from contas where tipo = ${tipo} order by id limit 1`;
+  const [c] = await sql<{ id: number }[]>`
+    select id from contas where tipo = ${tipo} and nome <> 'Dinheiro'
+     order by (banco = 'Nubank') desc nulls last, id limit 1`;
   if (!c) throw new Error(`Conta do tipo ${tipo} não encontrada.`);
   return c.id;
 }
@@ -100,7 +105,7 @@ async function linhasDaOutraFonte(sql: postgres.Sql, e: EntradaPipeline, contaId
 }
 
 async function calcular(sql: postgres.Sql, e: EntradaPipeline, gravarRegras: boolean) {
-  const contaId = await contaDoTipo(sql, e.tipo);
+  const contaId = e.contaId ?? (await contaDoTipo(sql, e.tipo));
   const investimentos = await categoriaInvestimentos(sql);
   const hashes = chavesDeduplicacao(e.transacoes, contaId).map((k) => hmac(k, CTX.hash));
   const existentes = new Set(
@@ -187,6 +192,10 @@ export async function gravarImportacaoEm(sql: postgres.Sql, e: EntradaPipeline) 
     const t = e.transacoes[l.indice];
     const mes = t.mesReferencia ?? mesDeReferencia(e, t.data);
     if (l.idDaOutraFonte !== null) {
+      // A mesma transferência veio por arquivo (sem CPF): o sync, que sabe que é entre contas suas, marca a linha.
+      if (t.entreContas) {
+        await sql`update transacoes set ignorar_no_total = true, entre_contas = true, precisa_revisao = false where id = ${l.idDaOutraFonte} and not entre_contas`;
+      }
       // Já veio pela outra fonte: fica a que existe. A fatura (arquivo com vencimento) acerta o mês dela.
       if (e.formato !== "pluggy" && e.tipo === "cartao" && e.vencimento) {
         const r = await sql`update transacoes set mes_referencia = ${mes} where id = ${l.idDaOutraFonte} and mes_referencia <> ${mes}`;
@@ -202,6 +211,9 @@ export async function gravarImportacaoEm(sql: postgres.Sql, e: EntradaPipeline) 
       }
       // Linha que hoje fica fora dos totais (pagamento de fatura, investimento) mas entrou antes como gasto/renda:
       // corrige sem mexer na categoria que você já escolheu.
+      if (t.entreContas) {
+        await sql`update transacoes set ignorar_no_total = true, entre_contas = true, precisa_revisao = false where hash = ${l.hash} and not entre_contas`;
+      }
       if (t.ignorarNoTotal) {
         const cat = ehMovimentoInvestimento(t.descricaoOriginal) ? investimentos : null;
         const r = await sql`
@@ -215,11 +227,11 @@ export async function gravarImportacaoEm(sql: postgres.Sql, e: EntradaPipeline) 
     const r = await sql`
       insert into transacoes
         (data, descricao_original_cifrada, descricao_cifrada, valor_cifrado, conta_id, categoria_id,
-         origem_categoria, precisa_revisao, ignorar_no_total, importacao_id, hash, mes_referencia)
+         origem_categoria, precisa_revisao, ignorar_no_total, importacao_id, hash, mes_referencia, entre_contas)
       values
         (${t.data}, ${cifrar(t.descricaoOriginal, CTX.descricaoOriginal)}, ${cifrar(l.descricao, CTX.descricao)},
          ${cifrarCentavos(t.valorCentavos, CTX.valor)}, ${contaId}, ${l.categoriaId},
-         'regra', ${l.situacao === "revisar"}, ${t.ignorarNoTotal}, ${imp.id}, ${l.hash}, ${mes})
+         'regra', ${l.situacao === "revisar"}, ${t.ignorarNoTotal}, ${imp.id}, ${l.hash}, ${mes}, ${t.entreContas ?? false})
       on conflict (hash) do nothing`;
     inseridas += r.count;
   }

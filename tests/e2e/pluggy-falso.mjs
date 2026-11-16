@@ -1,7 +1,9 @@
 // PLUGGY FALSO para os testes ponta a ponta: responde como a API do Pluggy, com dados inventados.
 // Nunca usado fora dos testes (o app só fala com ele via PLUGGY_BASE_URL).
 //   Item "item-teste": UPDATED, consentimento válido por 1 ano (POST /__modo {"modo":"expirado"} simula o vencimento).
-//   Cartão: 2 compras ontem (Netflix 55,90 e Padaria Exemplo 23,50). Conta: 1 entrada ontem (1.500,00).
+//   Nubank: cartão com 2 compras ontem (Netflix 55,90 e Padaria Exemplo 23,50); conta com 1 entrada (1.500,00)
+//   e um Pix de 200,00 para o Itaú (mesmo CPF fictício dos dois lados).
+//   Itaú (item "item-itau"): conta com o Pix de 200,00 que chegou e uma compra no débito (Mercado Itaú Exemplo 15,00).
 import http from "node:http";
 
 const PORTA = Number(process.env.PORTA_PLUGGY_FALSO ?? 3198);
@@ -11,8 +13,13 @@ const diaSP = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_P
 const ontem = () => `${diaSP(new Date(Date.now() - 86_400_000))}T00:00:00.000Z`;
 const emDias = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
 
+const EU = { documentNumber: { value: "000.000.000-00" } }; // CPF fictício
+const eu = { payer: EU, receiver: EU };
+
 function rotas(url) {
   const u = new URL(url, "http://x");
+  if (u.pathname === "/items/item-itau") return { id: "item-itau", status: "UPDATED", executionStatus: "SUCCESS", lastUpdatedAt: emDias(0), consentExpiresAt: emDias(365) };
+  if (u.pathname === "/accounts" && u.searchParams.get("itemId") === "item-itau") return { results: [{ id: "itau-teste", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "itau" }] };
   if (u.pathname === "/items/item-teste") {
     return modo === "expirado"
       ? { id: "item-teste", status: "LOGIN_ERROR", executionStatus: "USER_AUTHORIZATION_EXPIRED", error: { code: "USER_AUTHORIZATION_EXPIRED" }, lastUpdatedAt: emDias(-2), consentExpiresAt: emDias(-1) }
@@ -21,8 +28,8 @@ function rotas(url) {
   if (u.pathname === "/accounts") {
     return {
       results: [
-        { id: "cartao-teste", type: "CREDIT", subtype: "CREDIT_CARD", creditData: { balanceDueDate: emDias(10).slice(0, 10) } },
-        { id: "conta-teste", type: "BANK", subtype: "CHECKING_ACCOUNT" },
+        { id: "cartao-teste", type: "CREDIT", subtype: "CREDIT_CARD", name: "platinum", creditData: { balanceDueDate: emDias(10).slice(0, 10) } },
+        { id: "conta-teste", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Nu Pagamentos S.A." },
       ],
     };
   }
@@ -35,7 +42,15 @@ function rotas(url) {
             { id: "tx-1", description: "Netflix.com", amount: 55.9, date: ontem(), type: "DEBIT", status: "POSTED" },
             { id: "tx-2", description: "Padaria Exemplo", amount: 23.5, date: ontem(), type: "DEBIT", status: "PENDING" },
           ]
-        : [{ id: "tx-3", description: "Transferência recebida", amount: 1500, date: ontem(), type: "CREDIT", status: "POSTED" }];
+        : conta === "itau-teste"
+          ? [
+              { id: "tx-5", description: "PIX RECEBIDO EU MESMO", amount: 200, date: ontem(), type: "CREDIT", status: "POSTED", paymentData: eu },
+              { id: "tx-6", description: "Mercado Itaú Exemplo", amount: -15, date: ontem(), type: "DEBIT", status: "POSTED" },
+            ]
+          : [
+              { id: "tx-3", description: "Transferência recebida", amount: 1500, date: ontem(), type: "CREDIT", status: "POSTED" },
+              { id: "tx-4", description: "Transferência enviada pelo Pix - EU MESMO", amount: -200, date: ontem(), type: "DEBIT", status: "POSTED", paymentData: eu },
+            ];
     return { results, next: null };
   }
   return null;

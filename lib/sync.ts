@@ -6,13 +6,16 @@ import { hojeSP } from "@/lib/format";
 import { chavesDeduplicacao } from "@/lib/parse/hash";
 import { gravarImportacaoEm } from "@/lib/importar";
 import { categorizarComIA } from "@/lib/categorize";
-import { converterTransacoes, dataSP, diasAntes, tipoDaConta, type TransacaoSincronizada } from "@/lib/pluggy-mapa";
+import { converterTransacoes, diaDoVencimento, diasAntes, nomeDoBanco, tipoDaConta, vencimentoDaCompra, type TransacaoSincronizada } from "@/lib/pluggy-mapa";
 import { ErroPluggy, idsDosItens, lerContas, lerFaturas, lerItem, lerTransacoes, pluggyConfigurado, type ItemPluggy } from "@/lib/pluggy";
 
 /**
  * Sincronização (Parte 6): Meu Pluggy → o mesmo pipeline do import (lib/importar.ts).
  *
- * - Lê os últimos JANELA_DIAS dias de cada conta (cartão e conta corrente) dos itens em PLUGGY_ITEM_ID.
+ * - Um item do Meu Pluggy por banco (PLUGGY_ITEM_ID, separados por vírgula); cada conta do Pluggy vira
+ *   uma conta do app ("Itaú conta"), ligada pelo HMAC do id. Lê os últimos JANELA_DIAS dias; a conta
+ *   corrente, na 1ª vez, o histórico inteiro (HISTORICO_DIAS).
+ * - Pix/TED entre contas suas (mesmo CPF dos dois lados) fica fora dos totais (entre_contas).
  * - Não duplica: id do Pluggy (hash) + casamento com o que veio por arquivo (mesmo valor, data a até 1 dia).
  * - Compra pendente que o Pluggy apagou (ele recria com outro id quando muda valor/data) sai daqui também,
  *   mas só as linhas que vieram do sync, só dentro da janela e só quando o item leu tudo certo.
@@ -35,7 +38,20 @@ export type ResultadoSync = {
   consentimentoAte: string | null;
 };
 
-type Lote = { tipo: "cartao" | "conta"; transacoes: TransacaoSincronizada[]; vencimentoAberta: string | null };
+type Lote = {
+  contaId: number;
+  tipo: "cartao" | "conta";
+  transacoes: TransacaoSincronizada[];
+  vencimentoAberta: string | null;
+  /** Começo do que foi lido (30 dias, ou o histórico inteiro na 1ª vez da conta corrente). */
+  desde: string;
+  /** O item leu tudo certo: dá para apagar o que o Pluggy apagou. */
+  podeRemover: boolean;
+  historicoCompleto: boolean;
+};
+
+/** Histórico que a conta corrente busca na primeira vez ("tudo" que o Open Finance costuma guardar). */
+export const HISTORICO_DIAS = 365;
 
 const PRECISA_RECONECTAR = /USER_AUTHORIZATION|INVALID_CREDENTIALS|CONSENT/;
 
@@ -50,14 +66,40 @@ function itemPedeReconexao(item: ItemPluggy): string | null {
 const itemLeuTudo = (item: ItemPluggy) =>
   item.status === "UPDATED" && (!item.executionStatus || item.executionStatus === "SUCCESS");
 
-/** Busca no Pluggy (fora de transação: rede lenta não segura o banco). */
+type ContaDoApp = { id: number; historicoCompleto: boolean };
+
+/**
+ * Conta do app que corresponde à conta do Pluggy (pelo HMAC do id). Na 1ª vez: liga a uma conta
+ * já existente do mesmo banco e tipo (ex.: "Nubank conta" que veio dos arquivos) ou cria "Itaú conta".
+ */
+async function contaDoApp(pluggyId: string, banco: string, tipo: "cartao" | "conta"): Promise<ContaDoApp> {
+  const hash = hmac(`pluggy-conta|${pluggyId}`, "contas.pluggy");
+  return db().begin(async (tx) => {
+    const sql = tx as unknown as postgres.Sql;
+    await sql`select pg_advisory_xact_lock(hashtext('sobra.contas'))`;
+    const ler = async () =>
+      (await sql<{ id: number; historico_completo: boolean }[]>`select id, historico_completo from contas where pluggy_hash = ${hash}`)[0];
+    let c = await ler();
+    if (!c) {
+      const r = await sql`
+        update contas set pluggy_hash = ${hash}
+         where id = (select id from contas where banco = ${banco} and tipo = ${tipo} and pluggy_hash is null and nome <> 'Dinheiro' order by id limit 1)`;
+      if (r.count === 0) {
+        await sql`insert into contas (nome, tipo, banco, pluggy_hash) values (${`${banco} ${tipo === "cartao" ? "cartão" : "conta"}`}, ${tipo}, ${banco}, ${hash})`;
+      }
+      c = await ler();
+    }
+    return { id: c.id, historicoCompleto: c.historico_completo };
+  });
+}
+
+/** Busca no Pluggy (fora da transação de gravação: rede lenta não segura o banco). */
 async function buscar() {
   const lotes: Lote[] = [];
-  let leuTudo = true;
   let reconectar: string | null = null;
   let atualizado: string | null = null;
   let consentimento: string | null = null;
-  const desde = diasAntes(hojeSP(), JANELA_DIAS);
+  const hoje = hojeSP();
 
   for (const itemId of idsDosItens()) {
     const item = await lerItem(itemId);
@@ -66,68 +108,72 @@ async function buscar() {
     const pedido = itemPedeReconexao(item);
     if (pedido) {
       reconectar ??= pedido;
-      leuTudo = false;
-      continue; // com o consentimento vencido o Pluggy devolve vazio: não lê nem apaga nada
+      continue; // com o consentimento vencido o Pluggy devolve vazio: não lê nem apaga nada deste banco
     }
-    if (!itemLeuTudo(item)) leuTudo = false;
-    for (const conta of await lerContas(itemId)) {
+    const contas = await lerContas(itemId);
+    // Cada item do Meu Pluggy é um banco: o nome vem da conta corrente (o cartão às vezes só diz "platinum").
+    const banco =
+      nomeDoBanco(...contas.filter((c) => c.type === "BANK").flatMap((c) => [c.name, c.marketingName])) ??
+      nomeDoBanco(...contas.flatMap((c) => [c.name, c.marketingName])) ??
+      "Banco";
+    for (const conta of contas) {
       const tipo = tipoDaConta(conta);
       if (!tipo) continue;
+      const doApp = await contaDoApp(conta.id, banco, tipo);
+      const historicoCompleto = tipo === "conta" && !doApp.historicoCompleto;
+      const desde = diasAntes(hoje, historicoCompleto ? HISTORICO_DIAS : JANELA_DIAS);
       const [lista, faturas] = await Promise.all([lerTransacoes(conta.id, desde), tipo === "cartao" ? lerFaturas(conta.id) : Promise.resolve([])]);
-      const vencimentoAberta = tipo === "cartao" && conta.creditData?.balanceDueDate ? dataSP(conta.creditData.balanceDueDate) : null;
-      lotes.push({ tipo, transacoes: converterTransacoes(lista, tipo, faturas, vencimentoAberta), vencimentoAberta });
+      const dia = tipo === "cartao" ? diaDoVencimento(conta.creditData?.balanceDueDate, faturas) : null;
+      // Fatura aberta hoje (o mês dela fica "provisório" até fechar)
+      const vencimentoAberta = dia ? vencimentoDaCompra(hoje, dia) : null;
+      // Parcelas futuras (o Pluggy já manda as que ainda vão ser cobradas) só entram quando chegar a data delas.
+      const transacoes = converterTransacoes(lista, tipo, faturas, dia).filter((t) => t.data <= hoje);
+      lotes.push({ contaId: doApp.id, tipo, transacoes, vencimentoAberta, desde, podeRemover: itemLeuTudo(item), historicoCompleto });
     }
   }
-  return { lotes, leuTudo, reconectar, atualizado, consentimento, desde };
+  return { lotes, reconectar, atualizado, consentimento };
 }
 
 const maisRecente = (a: string | null, b: string | null) => (!a ? b : !b ? a : a > b ? a : b);
 const maisAntigo = (a: string | null, b: string | null) => (!a ? b : !b ? a : a < b ? a : b);
 
-async function gravar(sql: postgres.Sql, lotes: Lote[], desde: string, podeRemover: boolean) {
+async function gravar(sql: postgres.Sql, lotes: Lote[]) {
   await sql`select pg_advisory_xact_lock(hashtext('sobra.sync'))`; // cron e "Sincronizar agora" juntos: um espera o outro
   let inseridas = 0;
   let removidas = 0;
   const importacoes: number[] = [];
-  const hashesPorTipo = new Map<"cartao" | "conta", Set<string>>();
 
   for (const lote of lotes) {
-    const [conta] = await sql<{ id: number }[]>`select id from contas where tipo = ${lote.tipo} order by id limit 1`;
-    if (!conta) continue;
-    const hashes = hashesPorTipo.get(lote.tipo) ?? new Set<string>();
-    hashesPorTipo.set(lote.tipo, hashes);
-    for (const k of chavesDeduplicacao(lote.transacoes, conta.id)) hashes.add(hmac(k, "transacoes.hash"));
-
     if (lote.vencimentoAberta) {
       // A fatura que estava aberta no sync anterior já fechou: o mês dela deixa de ser provisório.
-      await sql`update importacoes set fatura_aberta = false where formato = 'pluggy' and conta_id = ${conta.id} and vencimento < ${lote.vencimentoAberta}`;
+      await sql`update importacoes set fatura_aberta = false where formato = 'pluggy' and conta_id = ${lote.contaId} and vencimento < ${lote.vencimentoAberta}`;
     }
-    if (lote.transacoes.length === 0) continue;
-    const r = await gravarImportacaoEm(sql, {
-      arquivo: ARQUIVO,
-      tipo: lote.tipo,
-      formato: "pluggy",
-      faturaAberta: Boolean(lote.vencimentoAberta),
-      ...(lote.vencimentoAberta ? { vencimento: lote.vencimentoAberta } : {}),
-      transacoes: lote.transacoes,
-    });
-    if (r.inseridas === 0) await sql`delete from importacoes where id = ${r.importacaoId}`; // nada novo: não polui a lista
-    else importacoes.push(r.importacaoId);
-    inseridas += r.inseridas;
-  }
-
-  if (podeRemover) {
-    const limite = diasAntes(desde, -MARGEM_REMOCAO_DIAS);
-    for (const [tipo, hashes] of hashesPorTipo) {
+    if (lote.transacoes.length > 0) {
+      const r = await gravarImportacaoEm(sql, {
+        arquivo: ARQUIVO,
+        tipo: lote.tipo,
+        contaId: lote.contaId,
+        formato: "pluggy",
+        faturaAberta: Boolean(lote.vencimentoAberta),
+        ...(lote.vencimentoAberta ? { vencimento: lote.vencimentoAberta } : {}),
+        transacoes: lote.transacoes,
+      });
+      if (r.inseridas === 0) await sql`delete from importacoes where id = ${r.importacaoId}`; // nada novo: não polui a lista
+      else importacoes.push(r.importacaoId);
+      inseridas += r.inseridas;
+    }
+    if (lote.podeRemover) {
+      const hashes = chavesDeduplicacao(lote.transacoes, lote.contaId).map((k) => hmac(k, "transacoes.hash"));
       const r = await sql`
-        delete from transacoes t using importacoes i, contas c
-         where i.id = t.importacao_id and c.id = t.conta_id and c.tipo = ${tipo}
-           and i.formato = 'pluggy' and t.data >= ${limite} and not (t.hash = any(${[...hashes]}))`;
+        delete from transacoes t using importacoes i
+         where i.id = t.importacao_id and t.conta_id = ${lote.contaId} and i.formato = 'pluggy'
+           and t.data >= ${diasAntes(lote.desde, -MARGEM_REMOCAO_DIAS)} and not (t.hash = any(${hashes}))`;
       removidas += r.count;
+      if (lote.historicoCompleto) await sql`update contas set historico_completo = true where id = ${lote.contaId}`;
     }
-    // Importações do sync que ficaram sem nenhuma linha
-    await sql`delete from importacoes i where i.formato = 'pluggy' and not exists (select 1 from transacoes t where t.importacao_id = i.id)`;
   }
+  // Importações do sync que ficaram sem nenhuma linha
+  await sql`delete from importacoes i where i.formato = 'pluggy' and not exists (select 1 from transacoes t where t.importacao_id = i.id)`;
   return { inseridas, removidas, importacoes };
 }
 
@@ -149,7 +195,7 @@ export async function sincronizar(origem: "cron" | "manual"): Promise<ResultadoS
   let novas: number[] = [];
   try {
     const b = await buscar();
-    const g = await db().begin((tx) => gravar(tx as unknown as postgres.Sql, b.lotes, b.desde, b.leuTudo));
+    const g = await db().begin((tx) => gravar(tx as unknown as postgres.Sql, b.lotes));
     novas = g.importacoes;
     r = {
       situacao: b.reconectar ? "reconectar" : "ok",
@@ -179,12 +225,14 @@ export type EstadoSync = {
   /** Do último sync que conseguiu ler o item. */
   consentimentoAte: string | null;
   atualizadoNoBancoEm: string | null;
+  /** Bancos ligados ao Pluggy e o que vem de cada um ("conta", "cartão"). */
+  bancos: { banco: string; tipos: ("cartao" | "conta")[] }[];
 };
 
 /** O que o painel de Ajustes mostra. */
 export async function estadoSync(): Promise<EstadoSync> {
   const sql = db();
-  const [[u], [ok], [item]] = await Promise.all([
+  const [[u], [ok], [item], bancos] = await Promise.all([
     sql<{ iniciado_em: Date; situacao: Situacao; inseridas: number; erro: string | null }[]>`
       select iniciado_em, situacao, inseridas, erro from sincronizacoes order by iniciado_em desc, id desc limit 1`,
     sql<{ iniciado_em: Date; inseridas: number }[]>`
@@ -193,6 +241,9 @@ export async function estadoSync(): Promise<EstadoSync> {
       select consentimento_ate, atualizado_no_banco_em from sincronizacoes
        where consentimento_ate is not null or atualizado_no_banco_em is not null
        order by iniciado_em desc, id desc limit 1`,
+    sql<{ banco: string; tipos: ("cartao" | "conta")[] }[]>`
+      select coalesce(banco, nome) as banco, array_agg(tipo order by tipo desc) as tipos
+        from contas where pluggy_hash is not null group by 1 order by 1`,
   ]);
   return {
     configurada: pluggyConfigurado(),
@@ -200,5 +251,6 @@ export async function estadoSync(): Promise<EstadoSync> {
     ultimaOk: ok ? { em: ok.iniciado_em.toISOString(), inseridas: ok.inseridas } : null,
     consentimentoAte: item?.consentimento_ate?.toISOString() ?? null,
     atualizadoNoBancoEm: item?.atualizado_no_banco_em?.toISOString() ?? null,
+    bancos: bancos.map((b) => ({ banco: b.banco, tipos: b.tipos })),
   };
 }
