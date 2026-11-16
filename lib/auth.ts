@@ -4,10 +4,14 @@ export function normalizarEmail(email: string | null | undefined): string | null
   return e ? e : null;
 }
 
-/** Rotas que abrem sem sessão. Todo o resto exige login. */
+/**
+ * Rotas que abrem sem sessão. Todo o resto exige login.
+ * /api/sync: o cron da Vercel não tem sessão; a própria rota exige o CRON_SECRET (GET) ou a sessão (POST).
+ */
 export function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/entrar" ||
+    pathname === "/api/sync" ||
     pathname === "/auth" ||
     pathname.startsWith("/auth/")
   );

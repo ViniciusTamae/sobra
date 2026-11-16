@@ -6,6 +6,9 @@ import { EMAIL_TESTE } from "./tests/e2e/constantes";
 export { EMAIL_TESTE };
 const PORTA = 3100;
 export const PORTA_IA = 3199;
+export const PORTA_PLUGGY = 3198;
+/** Segredo do cron nos testes (o de verdade só existe na Vercel). */
+export const CRON_SECRET_TESTE = "segredo-do-cron-de-teste-123";
 const sb = localSupabase();
 // Banco de testes (recriado no global setup); chave de criptografia descartável por execução.
 const DATABASE_URL = urlAppTeste();
@@ -43,6 +46,13 @@ export default defineConfig({
       env: { PORTA_IA_FALSA: String(PORTA_IA) },
     },
     {
+      // Pluggy falso: os testes nunca chamam o Pluggy de verdade.
+      command: `node tests/e2e/pluggy-falso.mjs`,
+      url: `http://localhost:${PORTA_PLUGGY}/__saude`,
+      reuseExistingServer: false,
+      env: { PORTA_PLUGGY_FALSO: String(PORTA_PLUGGY) },
+    },
+    {
       // No CI roda o build de produção; localmente, o servidor de desenvolvimento.
       command: process.env.CI ? `npx next start -p ${PORTA}` : `npx next dev -p ${PORTA}`,
       url: `http://localhost:${PORTA}/entrar`,
@@ -56,6 +66,11 @@ export default defineConfig({
         CLOUDFLARE_ACCOUNT_ID: "conta-de-teste",
         CLOUDFLARE_AI_TOKEN: "token-de-teste",
         CLOUDFLARE_AI_BASE_URL: `http://localhost:${PORTA_IA}`,
+        PLUGGY_CLIENT_ID: "cliente-teste",
+        PLUGGY_CLIENT_SECRET: "segredo-teste",
+        PLUGGY_ITEM_ID: "item-teste",
+        PLUGGY_BASE_URL: `http://localhost:${PORTA_PLUGGY}`,
+        CRON_SECRET: CRON_SECRET_TESTE,
       },
     },
   ],

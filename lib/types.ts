@@ -253,6 +253,85 @@ export type Database = {
           },
         ];
       };
+      reserva_movimentos: {
+        Row: {
+          criado_em: string;
+          data: string;
+          id: number;
+          posicao_id: number;
+          tipo: string;
+          valor_cifrado: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          criado_em?: string;
+          data: string;
+          id?: number;
+          posicao_id: number;
+          tipo: string;
+          valor_cifrado: string;
+        };
+        Update: {
+          criado_em?: string;
+          data?: string;
+          id?: number;
+          posicao_id?: number;
+          tipo?: string;
+          valor_cifrado?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reserva_movimentos_posicao_id_fkey";
+            columns: ["posicao_id"];
+            isOneToOne: false;
+            referencedRelation: "reserva_posicoes";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reserva_posicoes: {
+        Row: {
+          atualizado_em: string;
+          cor: string;
+          extrato_desde: string | null;
+          id: number;
+          instituicao_cifrada: string | null;
+          liquidez: string;
+          nome_cifrado: string;
+          ordem: number;
+          recebe_extrato: boolean;
+          saldo_cifrado: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          atualizado_em?: string;
+          cor?: string;
+          extrato_desde?: string | null;
+          id?: number;
+          instituicao_cifrada?: string | null;
+          liquidez: string;
+          nome_cifrado: string;
+          ordem?: number;
+          recebe_extrato?: boolean;
+          saldo_cifrado: string;
+          status: string;
+        };
+        Update: {
+          atualizado_em?: string;
+          cor?: string;
+          extrato_desde?: string | null;
+          id?: number;
+          instituicao_cifrada?: string | null;
+          liquidez?: string;
+          nome_cifrado?: string;
+          ordem?: number;
+          recebe_extrato?: boolean;
+          saldo_cifrado?: string;
+          status?: string;
+        };
+        Relationships: [];
+      };
       transacoes: {
         Row: {
           alternativas_ia: number[] | null;

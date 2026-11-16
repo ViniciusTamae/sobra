@@ -70,6 +70,23 @@ Sem isso o Sobra funciona normalmente: os gastos que as regras não pegam ficam 
 
 O que vai para a IA: descrições de estabelecimentos (ex.: "IFOOD - NUPAY") e o resumo do mês já calculado. **Nunca** vão Pix/transferências para pessoas (nome, CPF, banco, conta) nem o seu e-mail.
 
+## 4c. Sincronização automática (Meu Pluggy), opcional
+
+Sem isso o import de arquivo continua sendo o caminho. Com isso, os gastos entram sozinhos todo dia.
+
+1. Crie a conta em **meu.pluggy.ai** e conecte o Nubank (Open Finance). A autorização vale **1 ano**; o painel de Ajustes avisa 15 dias antes de vencer.
+2. Entre em **dashboard.pluggy.ai** com a mesma conta. Em *Customization → Connectors* confira que o conector **MeuPluggy** está ligado.
+3. *Applications* → a sua aplicação → **Demo → Connect Account** → escolha **MeuPluggy** (não o Nubank) e entre com a conta do Meu Pluggy.
+4. Em *Connected Items*, clique no item e copie o **id** → `PLUGGY_ITEM_ID`. Na lista de *Applications* copie o **Client ID**; o **Client Secret** aparece uma vez só (se perder, gere outro).
+5. Gere o segredo do cron: `openssl rand -hex 32` → `CRON_SECRET`.
+6. Cadastre as quatro no `.env.local` e na Vercel (*Sensitive*). Para testar local: Ajustes → **Sincronizar agora**.
+
+Como funciona: a Vercel chama `GET /api/sync` todo dia às 06:00 (horário de Brasília; `vercel.json`) com `Authorization: Bearer <CRON_SECRET>`. A rota lê os últimos 30 dias do cartão e da conta e passa pelo mesmo pipeline do import (cifra, deduplica, regras, IA). A mesma compra vinda do arquivo e do Pluggy não duplica (mesmo valor e data a até 1 dia). O Meu Pluggy atualiza do banco a cada 24 h por conta própria, então um gasto pode levar até um dia a mais para aparecer.
+
+Segurança: o Pluggy tem acesso **só de leitura** às contas conectadas. Dá para revogar a qualquer momento no app do Nubank (Open Finance) ou no meu.pluggy.ai. Nenhum id do Pluggy fica em claro no banco; a tabela `sincronizacoes` guarda só datas, contagens e códigos de erro.
+
+Quando a autorização vencer: Ajustes mostra "Reconecte". Renove em meu.pluggy.ai, repita o passo 3 e, se o id do item mudar, atualize `PLUGGY_ITEM_ID`.
+
 ## 5. Vercel
 
 1. Em vercel.com → **Add New → Project**, importe o repositório `sobra` do GitHub. O framework é detectado (Next.js).
@@ -82,6 +99,7 @@ O que vai para a IA: descrições de estabelecimentos (ex.: "IFOOD - NUPAY") e o
    | `DATABASE_URL` | URL do pooler com `sobra_app` (passo 2.7) | **sim** |
    | `DATA_ENCRYPTION_KEY` | a chave do passo 1 | **sim** |
    | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` | passo 4b (opcional) | **sim** (o token) |
+   | `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`, `PLUGGY_ITEM_ID`, `CRON_SECRET` | passo 4c (opcional) | **sim** |
 
 3. Node.js: o `package.json` pede Node 24 (`engines`).
 4. Faça o deploy e abra `https://<seu-app>.vercel.app`: deve ir direto para `/entrar`.

@@ -15,8 +15,11 @@ describe("normalizarEmail", () => {
 });
 
 describe("isPublicPath", () => {
-  it("só /entrar e /auth/* abrem sem sessão", () => {
+  it("só /entrar, /auth/* e /api/sync (que exige o CRON_SECRET) abrem sem sessão", () => {
     expect(isPublicPath("/entrar")).toBe(true);
+    expect(isPublicPath("/api/sync")).toBe(true);
+    expect(isPublicPath("/api/sync/outra")).toBe(false);
+    expect(isPublicPath("/api/syncx")).toBe(false);
     expect(isPublicPath("/auth/callback")).toBe(true);
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/gastos")).toBe(false);
