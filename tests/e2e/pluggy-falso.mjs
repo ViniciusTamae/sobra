@@ -10,7 +10,8 @@ const PORTA = Number(process.env.PORTA_PLUGGY_FALSO ?? 3198);
 let modo = "normal";
 
 const diaSP = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
-const ontem = () => `${diaSP(new Date(Date.now() - 86_400_000))}T00:00:00.000Z`;
+// Tudo com a data de hoje: o mês de hoje sempre tem movimento (o bloco "Nas suas contas" do Mês aparece).
+const ontem = () => `${diaSP(new Date())}T00:00:00.000Z`;
 const emDias = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
 
 const EU = { documentNumber: { value: "000.000.000-00" } }; // CPF fictício
@@ -19,7 +20,7 @@ const eu = { payer: EU, receiver: EU };
 function rotas(url) {
   const u = new URL(url, "http://x");
   if (u.pathname === "/items/item-itau") return { id: "item-itau", status: "UPDATED", executionStatus: "SUCCESS", lastUpdatedAt: emDias(0), consentExpiresAt: emDias(365) };
-  if (u.pathname === "/accounts" && u.searchParams.get("itemId") === "item-itau") return { results: [{ id: "itau-teste", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "itau" }] };
+  if (u.pathname === "/accounts" && u.searchParams.get("itemId") === "item-itau") return { results: [{ id: "itau-teste", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "itau", balance: 250 }] };
   if (u.pathname === "/items/item-teste") {
     return modo === "expirado"
       ? { id: "item-teste", status: "LOGIN_ERROR", executionStatus: "USER_AUTHORIZATION_EXPIRED", error: { code: "USER_AUTHORIZATION_EXPIRED" }, lastUpdatedAt: emDias(-2), consentExpiresAt: emDias(-1) }
@@ -29,7 +30,7 @@ function rotas(url) {
     return {
       results: [
         { id: "cartao-teste", type: "CREDIT", subtype: "CREDIT_CARD", name: "platinum", creditData: { balanceDueDate: emDias(10).slice(0, 10) } },
-        { id: "conta-teste", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Nu Pagamentos S.A." },
+        { id: "conta-teste", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Nu Pagamentos S.A.", balance: 1000 },
       ],
     };
   }

@@ -127,3 +127,30 @@ test("Itaú e Nubank em Gastos: filtro por banco, e o Pix entre as suas contas n
     await expect(page.getByText("Foi para outra conta sua")).toBeVisible();
   }
 });
+
+test("Mês: 'Nas suas contas' mostra o saldo do Nubank e do Itaú e o que saiu no débito/Pix", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await page.goto("/ajustes");
+  await page.getByRole("region", { name: "SINCRONIZAÇÃO AUTOMÁTICA" }).getByRole("button", { name: "Sincronizar agora" }).click();
+  await expect(page.getByText("Pronto: 6 lançamentos novos.")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mês" }).click();
+  const bloco = page.getByRole("region", { name: "Nas suas contas" });
+  await expect(bloco).toBeVisible();
+  await expect(bloco.getByTestId("contas-total").locator("[data-valor-final]")).toHaveAttribute("data-valor-final", "R$ 1.250");
+  const itau = bloco.getByRole("link", { name: /^Itaú/ });
+  await expect(itau).toContainText("R$ 250,00");
+  await expect(itau).toContainText("saiu R$ 15 no débito/Pix neste mês"); // o Pix de 200 que chegou é seu: não conta
+  await expect(bloco.getByRole("link", { name: /^Nubank/ })).toContainText("nada saiu no débito/Pix neste mês"); // o Pix para o Itaú também não
+  await expect(bloco.getByText(/^Saldo informado pelos bancos · atualizado hoje às/)).toBeVisible();
+
+  // A linha leva ao extrato daquele banco
+  await itau.click();
+  await expect(page).toHaveURL(/ver=extrato&banco=Ita/);
+});
+
+test("Mês sem nada sincronizado: o bloco não aparece", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Nas suas contas" })).toHaveCount(0);
+});

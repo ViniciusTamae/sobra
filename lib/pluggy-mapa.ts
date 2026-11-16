@@ -14,6 +14,8 @@ export type ContaPluggy = {
   id: string;
   name?: string | null;
   marketingName?: string | null;
+  /** Saldo (conta corrente) ou fatura em aberto (cartão), em reais. */
+  balance?: number | null;
   type: "BANK" | "CREDIT" | string;
   subtype?: string | null;
   creditData?: { balanceDueDate?: string | null } | null;

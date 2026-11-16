@@ -119,6 +119,8 @@ export type Database = {
           id: number;
           nome: string;
           pluggy_hash: string | null;
+          saldo_cifrado: string | null;
+          saldo_em: string | null;
           tipo: string;
         };
         ComputedFields: never;
@@ -128,6 +130,8 @@ export type Database = {
           id?: number;
           nome: string;
           pluggy_hash?: string | null;
+          saldo_cifrado?: string | null;
+          saldo_em?: string | null;
           tipo: string;
         };
         Update: {
@@ -136,6 +140,8 @@ export type Database = {
           id?: number;
           nome?: string;
           pluggy_hash?: string | null;
+          saldo_cifrado?: string | null;
+          saldo_em?: string | null;
           tipo?: string;
         };
         Relationships: [];

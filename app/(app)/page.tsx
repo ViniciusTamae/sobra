@@ -8,6 +8,10 @@ import { BarraELegenda } from "@/components/mes/BarraELegenda";
 import { ReservaBloco } from "@/components/mes/ReservaBloco";
 import { SobraPorMes } from "@/components/mes/SobraPorMes";
 import { DicaDoMes } from "@/components/mes/DicaDoMes";
+import { NasContas } from "@/components/mes/NasContas";
+import { gastosDaContaPorBanco, linhasDasContas } from "@/lib/contas";
+import { saldosDasContas } from "@/lib/sync";
+import { listarTransacoes } from "@/lib/transacoes";
 import { dataCurta, hojeSP, nomeMes, reaisInteiros, valor } from "@/lib/format";
 import { descricaoCurta } from "@/lib/padrao";
 import { mesesComDados } from "@/lib/transacoes";
@@ -35,7 +39,9 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
   const meses = await mesesComDados();
   const pedido = filtroTransacoes.shape.mes.safeParse(sp.mes);
   const mes = pedido.success ? pedido.data : hojeSP().slice(0, 7); // sempre abre no mês de hoje (São Paulo)
-  const r = await resumoParaTela(mes);
+  const [r, saldos, doMes] = await Promise.all([resumoParaTela(mes), saldosDasContas(), listarTransacoes({ mes })]);
+  const contas = linhasDasContas(saldos, gastosDaContaPorBanco(doMes, mes));
+  const hoje = hojeSP();
   const { entrouCentavos, saiuCentavos, sobrouCentavos } = r.totais;
   const faltou = sobrouCentavos < 0;
 
@@ -102,6 +108,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
         {/* Coluna direita (2/5): reserva e dica (Parte 4) */}
         <div className="min-w-0 flex-[2_1_300px] border-t border-linha pt-8 min-[760px]:border-0 min-[760px]:pt-0">
           <ReservaBloco reserva={r.reserva} mesesReserva={r.mesesReserva} baseData={r.reservaBaseData} movimento={r.movimentoReservaCentavos} />
+          <NasContas linhas={contas.linhas} totalCentavos={contas.totalCentavos} mostrarSaldo={mes === hoje.slice(0, 7)} mes={mes} hoje={hoje} />
           <DicaDoMes key={mes} mes={mes} />
         </div>
       </div>

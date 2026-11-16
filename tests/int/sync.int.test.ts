@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { urlAdminTeste, urlAppTeste } from "../helpers/supabase-local";
 import { lerExtrato } from "@/lib/parse";
 import { importar, type EntradaImportacao } from "@/lib/importar";
-import { estadoSync, sincronizar } from "@/lib/sync";
+import { estadoSync, saldosDasContas, sincronizar } from "@/lib/sync";
 import { _esquecerChave } from "@/lib/pluggy";
 import { diasAntes, vencimentoDaCompra } from "@/lib/pluggy-mapa";
 import { hojeSP } from "@/lib/format";
@@ -24,6 +24,7 @@ type Cenario = {
   vencimentoAberta?: string | null;
   bills?: { id: string; dueDate: string }[];
   itau?: Tx[];
+  saldoNubank?: number;
 };
 let cenario: Cenario = {};
 const pedidos: string[] = [];
@@ -40,12 +41,12 @@ function pluggyFalso(url: string | URL | Request, init?: RequestInit) {
   if (u.pathname === "/items/item-1") return json(200, { id: "item-1", status: "UPDATED", executionStatus: "SUCCESS", lastUpdatedAt: "2026-11-15T08:00:00Z", consentExpiresAt: "2027-06-01T00:00:00Z", ...cenario.item });
   if (u.pathname === "/items/item-2") return json(200, { id: "item-2", status: "UPDATED", executionStatus: "SUCCESS", lastUpdatedAt: "2026-11-15T08:00:00Z", consentExpiresAt: "2027-05-01T00:00:00Z" });
   if (u.pathname === "/accounts" && u.searchParams.get("itemId") === "item-2")
-    return json(200, { results: [{ id: "b2", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "itau" }] });
+    return json(200, { results: [{ id: "b2", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "itau", balance: 250 }] });
   if (u.pathname === "/accounts")
     return json(200, {
       results: [
         { id: "c1", type: "CREDIT", subtype: "CREDIT_CARD", name: "platinum", creditData: { balanceDueDate: cenario.vencimentoAberta ?? null } },
-        { id: "b1", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Nu Pagamentos S.A. - Instituição de Pagamento" },
+        { id: "b1", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Nu Pagamentos S.A. - Instituição de Pagamento", balance: cenario.saldoNubank ?? 1234.56 },
         { id: "s1", type: "BANK", subtype: "SAVINGS_ACCOUNT", name: "Nu Pagamentos S.A." },
       ],
     });
@@ -174,6 +175,21 @@ describe("vários bancos", () => {
     expect((await sincronizar("cron")).inseridas).toBe(0);
     const [linha] = await admin`select entre_contas, ignorar_no_total from transacoes where data = '2026-10-10'`;
     expect(linha).toEqual({ entre_contas: true, ignorar_no_total: true });
+  });
+
+  it("guarda o saldo de cada conta corrente, cifrado, e atualiza a cada sync", async () => {
+    expect(await saldosDasContas()).toEqual([]); // nada sincronizado ainda
+    await sincronizar("cron");
+    expect(await saldosDasContas()).toEqual([
+      { banco: "Itaú", saldoCentavos: 25000, saldoEm: "2026-11-15T08:00:00.000Z" },
+      { banco: "Nubank", saldoCentavos: 123456, saldoEm: "2026-11-15T08:00:00.000Z" },
+    ]);
+    const cifrados = await admin<{ saldo_cifrado: string }[]>`select saldo_cifrado from contas where saldo_cifrado is not null`;
+    expect(cifrados).toHaveLength(2); // o cartão não tem saldo de conta
+    for (const c of cifrados) expect(c.saldo_cifrado).toMatch(/^v1\./); // cifrado, nunca o número
+    cenario.saldoNubank = -10.5;
+    await sincronizar("cron");
+    expect((await saldosDasContas()).find((c) => c.banco === "Nubank")?.saldoCentavos).toBe(-1050);
   });
 
   it("um banco com autorização vencida não impede o outro", async () => {

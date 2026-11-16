@@ -1,12 +1,13 @@
 import "server-only";
 import type postgres from "postgres";
 import { db } from "@/lib/db";
-import { hmac } from "@/lib/crypto";
+import { cifrarCentavos, decifrarCentavos, hmac } from "@/lib/crypto";
+import type { SaldoConta } from "@/lib/contas";
 import { hojeSP } from "@/lib/format";
 import { chavesDeduplicacao } from "@/lib/parse/hash";
 import { gravarImportacaoEm } from "@/lib/importar";
 import { categorizarComIA } from "@/lib/categorize";
-import { converterTransacoes, diaDoVencimento, diasAntes, nomeDoBanco, tipoDaConta, vencimentoDaCompra, type TransacaoSincronizada } from "@/lib/pluggy-mapa";
+import { centavosDe, converterTransacoes, diaDoVencimento, diasAntes, nomeDoBanco, tipoDaConta, vencimentoDaCompra, type TransacaoSincronizada } from "@/lib/pluggy-mapa";
 import { ErroPluggy, idsDosItens, lerContas, lerFaturas, lerItem, lerTransacoes, pluggyConfigurado, type ItemPluggy } from "@/lib/pluggy";
 
 /**
@@ -48,6 +49,8 @@ type Lote = {
   /** O item leu tudo certo: dá para apagar o que o Pluggy apagou. */
   podeRemover: boolean;
   historicoCompleto: boolean;
+  /** Conta corrente: saldo informado pelo banco (centavos) e quando o banco foi lido. */
+  saldo: { centavos: number; em: string } | null;
 };
 
 /** Histórico que a conta corrente busca na primeira vez ("tudo" que o Open Finance costuma guardar). */
@@ -128,7 +131,11 @@ async function buscar() {
       const vencimentoAberta = dia ? vencimentoDaCompra(hoje, dia) : null;
       // Parcelas futuras (o Pluggy já manda as que ainda vão ser cobradas) só entram quando chegar a data delas.
       const transacoes = converterTransacoes(lista, tipo, faturas, dia).filter((t) => t.data <= hoje);
-      lotes.push({ contaId: doApp.id, tipo, transacoes, vencimentoAberta, desde, podeRemover: itemLeuTudo(item), historicoCompleto });
+      const saldo =
+        tipo === "conta" && typeof conta.balance === "number" && Number.isFinite(conta.balance)
+          ? { centavos: centavosDe(conta.balance), em: item.lastUpdatedAt ?? new Date().toISOString() }
+          : null;
+      lotes.push({ contaId: doApp.id, tipo, transacoes, vencimentoAberta, desde, podeRemover: itemLeuTudo(item), historicoCompleto, saldo });
     }
   }
   return { lotes, reconectar, atualizado, consentimento };
@@ -144,6 +151,9 @@ async function gravar(sql: postgres.Sql, lotes: Lote[]) {
   const importacoes: number[] = [];
 
   for (const lote of lotes) {
+    if (lote.saldo) {
+      await sql`update contas set saldo_cifrado = ${cifrarCentavos(lote.saldo.centavos, "contas.saldo")}, saldo_em = ${lote.saldo.em} where id = ${lote.contaId}`;
+    }
     if (lote.vencimentoAberta) {
       // A fatura que estava aberta no sync anterior já fechou: o mês dela deixa de ser provisório.
       await sql`update importacoes set fatura_aberta = false where formato = 'pluggy' and conta_id = ${lote.contaId} and vencimento < ${lote.vencimentoAberta}`;
@@ -253,4 +263,16 @@ export async function estadoSync(): Promise<EstadoSync> {
     atualizadoNoBancoEm: item?.atualizado_no_banco_em?.toISOString() ?? null,
     bancos: bancos.map((b) => ({ banco: b.banco, tipos: b.tipos })),
   };
+}
+
+/** Saldo de cada conta corrente sincronizada (para o bloco "Nas suas contas" do Mês), por nome do banco. */
+export async function saldosDasContas(): Promise<SaldoConta[]> {
+  const r = await db()<{ banco: string; saldo_cifrado: string | null; saldo_em: Date | null }[]>`
+    select banco, saldo_cifrado, saldo_em from contas
+     where tipo = 'conta' and pluggy_hash is not null and banco is not null order by banco`;
+  return r.map((c) => ({
+    banco: c.banco,
+    saldoCentavos: c.saldo_cifrado ? decifrarCentavos(c.saldo_cifrado, "contas.saldo") : null,
+    saldoEm: c.saldo_em?.toISOString() ?? null,
+  }));
 }
