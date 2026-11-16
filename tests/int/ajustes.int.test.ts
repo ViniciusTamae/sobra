@@ -7,7 +7,7 @@ import { lerExtrato } from "@/lib/parse";
 import { importar, type EntradaImportacao } from "@/lib/importar";
 import { alterarCategoria, CategoriaProtegida, CorRepetida, criarCategoria, DestinoInvalido, excluirCategoria, listarCategoriasCompletas, NomeRepetido } from "@/lib/categorias";
 import { excluirRegra, listarRegras } from "@/lib/regras";
-import { listarTransacoes, PadraoInvalido, previaDaRegra, todasAsTransacoes, trocarCategoria } from "@/lib/transacoes";
+import { categorizarGrupo, gruposPendentes, listarTransacoes, PadraoInvalido, previaDaRegra, todasAsTransacoes, totalPendentes, trocarCategoria } from "@/lib/transacoes";
 import { resumoParaTela } from "@/lib/resumo";
 import { gerarCsv } from "@/lib/exportar";
 import { db } from "@/lib/db";
@@ -168,6 +168,23 @@ describe("trocar categoria e 'usar sempre'", () => {
     expect(await previaDaRegra("z", null)).toBeNull();
     const [depois] = await listarTransacoes({ mes: "2026-10", busca: "colchoes" });
     expect(depois.categoriaId).toBeNull();
+  });
+
+  it("categorizar em lote: agrupa todos os meses, categoriza o grupo inteiro e cria a regra", async () => {
+    await importar(entrada("nubank-exemplo.csv"));
+    await importar(entrada("nubank-conta-exemplo.csv"));
+    const total = await totalPendentes();
+    const grupos = await gruposPendentes();
+    expect(grupos.reduce((s, g) => s + g.quantidade, 0)).toBe(total);
+    const pix = grupos.find((g) => g.padrao === "M SILVA");
+    expect(pix).toMatchObject({ quantidade: 1, transferencia: true, exemplo: "Pix para M SILVA" });
+
+    const lazer = await idCategoria("Lazer");
+    expect(await categorizarGrupo({ padrao: "M SILVA", categoriaId: lazer })).toEqual({ gastos: 1, meses: 1 });
+    expect((await gruposPendentes()).find((g) => g.padrao === "M SILVA")).toBeUndefined();
+    expect(await totalPendentes()).toBe(total - 1);
+    expect((await listarRegras()).find((r) => r.padrao === "M SILVA")).toMatchObject({ categoriaNome: "Lazer" });
+    await expect(categorizarGrupo({ padrao: "x", categoriaId: lazer })).rejects.toBeInstanceOf(PadraoInvalido);
   });
 
   it("padrão curto demais é recusado", async () => {

@@ -11,6 +11,7 @@ import {
 } from "@/lib/crypto";
 import { normalizarDescricao } from "@/lib/parse/normalize";
 import { normalizarPadrao } from "@/lib/padrao";
+import { agruparPendentes, type GrupoPendente } from "@/lib/lote";
 import { categorizarPorRegras, salvarRegra } from "@/lib/regras";
 import { listarFixos, marcadoComoFixo } from "@/lib/fixos";
 import type postgres from "postgres";
@@ -362,6 +363,50 @@ export async function trocarCategoria(
       }
     }
     return { encontrada: true, aplicadaEm, meses: meses.size };
+  });
+}
+
+/** Gastos sem categoria ou "para revisar" de todos os meses, agrupados para categorizar em lote. */
+export async function gruposPendentes(): Promise<GrupoPendente[]> {
+  const r = await db()<{ descricao_original_cifrada: string; valor_cifrado: string; mes_referencia: string; categoria_id: number | null }[]>`
+    select descricao_original_cifrada, valor_cifrado, mes_referencia, categoria_id from transacoes
+     where (categoria_id is null or precisa_revisao) and not ignorar_no_total`;
+  return agruparPendentes(
+    r.map((l) => ({
+      descricaoOriginal: decifrar(l.descricao_original_cifrada, CTX.descricaoOriginal),
+      valorCentavos: decifrarCentavos(l.valor_cifrado, CTX.valor),
+      mes: l.mes_referencia,
+      categoriaId: l.categoria_id,
+    })),
+  );
+}
+
+/** Quantos gastos estão sem categoria ou "para revisar", em todos os meses (o botão "Categorizar em lote"). */
+export async function totalPendentes(): Promise<number> {
+  const [{ n }] = await db()<{ n: number }[]>`
+    select count(*)::int as n from transacoes where (categoria_id is null or precisa_revisao) and not ignorar_no_total`;
+  return n;
+}
+
+export const categorizacaoEmLote = z.object({
+  padrao: z.string().trim().min(1).max(80),
+  categoriaId: z.number().int().positive(),
+});
+
+/** Um grupo inteiro de uma vez: cria a regra (vale para os próximos) e categoriza os que existem. */
+export async function categorizarGrupo(e: z.infer<typeof categorizacaoEmLote>): Promise<Alcance> {
+  const padrao = normalizarPadrao(e.padrao);
+  if (!padrao) throw new PadraoInvalido();
+  return db().begin(async (tx) => {
+    const sql = tx as unknown as postgres.Sql;
+    await salvarRegra(padrao, e.categoriaId, sql);
+    const meses = new Set<string>();
+    const casam = await pendentesQueCasam(sql, padrao, null);
+    for (const p of casam) {
+      await sql`update transacoes set categoria_id = ${e.categoriaId}, origem_categoria = 'regra', precisa_revisao = false, alternativas_ia = null where id = ${p.id}`;
+      meses.add(p.mes_referencia);
+    }
+    return { gastos: casam.length, meses: meses.size };
   });
 }
 
