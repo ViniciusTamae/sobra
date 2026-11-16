@@ -103,3 +103,18 @@ test("'Perguntar à IA' em qualquer gasto de loja: sugere sem mudar nada; Pix pa
   const r = await (await page.request.post(`/api/transacoes/${pix.id}/sugestao`)).json();
   expect(r).toMatchObject({ ok: false, motivo: "privacidade" });
 });
+
+test("Ajustes mostra quanto a IA acerta (palpites que você manteve), pelo menu", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await page.goto("/ajustes");
+  const painel = page.getByRole("region", { name: "IA DE CATEGORIZAÇÃO" });
+  await expect(painel.getByTestId("acerto-ia")).toHaveText("Ainda sem palpites decididos. Confirme ou troque os palpites em Gastos para medir.");
+
+  await page.goto("/importar");
+  await page.getByLabel("Arquivo do extrato").setInputFiles(path.resolve("tests/fixtures/nubank-exemplo.csv"));
+  await page.getByRole("button", { name: /^Importar \d+ gastos?$/ }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Ajustes" }).click();
+  await expect(painel.getByTestId("acerto-ia")).toHaveText(/^Palpites da IA que você manteve: \d+% \(\d+ de \d+\)\.$/);
+});

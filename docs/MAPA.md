@@ -23,6 +23,9 @@ dores de uso que apareceram depois das Partes 1–6. Cada item sai daqui quando 
 ## 3. IA de categorização mais esperta
 
 - **Dor:** a IA erra lojas que você já corrigiu antes; as correções não ensinam a IA.
+- **Passo 1 entregue em 16/11/2026:** exemplos parecidos com cada lote (suas escolhas primeiro, até 25),
+  descrição de cada categoria com lojas suas, e medição em Ajustes ("Palpites da IA que você manteve: X%",
+  antes × depois pela versão do pedido, migration 0013). **Próximo:** usar algumas semanas e olhar o número.
 - **Passo 1 — mais dados no pedido (sem treinar modelo):** ao categorizar, mandar junto exemplos das suas
   próprias correções parecidas (ex.: "UBER EATS → Delivery", "POSTO X → Transporte"), só de
   estabelecimentos (nunca Pix para pessoas), e as categorias com descrição curta do que entra em cada uma.

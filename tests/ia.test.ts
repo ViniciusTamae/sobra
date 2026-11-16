@@ -194,3 +194,45 @@ describe("dica do mês", () => {
     for (const texto of d) expect(numerosConferem(texto.replace(/R\$ ([\d.]+),00/g, "R$ $1"), resumo)).toBe(true);
   });
 });
+
+describe("IA mais esperta (passo 1)", () => {
+  it("escolherExemplos: os seus parecidos com o lote vêm antes dos recentes", async () => {
+    const { escolherExemplos } = await import("@/lib/ia-categorizacao");
+    const candidatos = [
+      { descricao: "POSTO SHELL", categoria: "Carro" },
+      { descricao: "DROGASIL", categoria: "Saúde" },
+      { descricao: "UBER EATS", categoria: "Delivery" },
+      { descricao: "PADARIA EXEMPLO", categoria: "Mercado" },
+    ];
+    expect(escolherExemplos(["UBER EATS PEDIDO", "PADARIA EXEMPLO CENTRO"], candidatos, 3).map((e) => e.descricao)).toEqual(["UBER EATS", "PADARIA EXEMPLO", "POSTO SHELL"]); // empate: ordem de prioridade
+    expect(escolherExemplos(["NADA PARECIDO"], candidatos, 2).map((e) => e.descricao)).toEqual(["POSTO SHELL", "DROGASIL"]);
+  });
+  it("descreverCategorias: o que entra em cada uma e lojas suas; receita fica de fora", async () => {
+    const { descreverCategorias } = await import("@/lib/ia-categorizacao");
+    const t = descreverCategorias(
+      [
+        { id: 1, nome: "Delivery", tipo: "variavel" },
+        { id: 2, nome: "Pets", tipo: "variavel" },
+        { id: 3, nome: "Receita PJ", tipo: "receita" },
+      ],
+      [
+        { descricao: "IFOOD", categoria: "Delivery" },
+        { descricao: "RAPPI", categoria: "Delivery" },
+      ],
+    );
+    expect(t).toBe("- Delivery: apps e restaurantes por entrega (iFood, Rappi, Zé Delivery) — suas: IFOOD, RAPPI\n- Pets");
+  });
+  it("o pedido leva a descrição das categorias e manda priorizar os exemplos", async () => {
+    const { montarPedidoCategorizacao } = await import("@/lib/ia-categorizacao");
+    const [sistema, usuario] = montarPedidoCategorizacao(["X"], [{ id: 1, nome: "Mercado", tipo: "variavel" }], [{ descricao: "PADARIA", categoria: "Mercado" }]);
+    expect(sistema.content).toMatch(/valem mais que o seu palpite/);
+    expect(usuario.content).toContain("- Mercado: supermercado, padaria");
+    expect(usuario.content).toContain("suas: PADARIA");
+  });
+  it("textoAcerto: total e a comparação antes × depois", async () => {
+    const { textoAcerto } = await import("@/lib/ia-categorizacao");
+    expect(textoAcerto([])).toBeNull();
+    expect(textoAcerto([{ versao: 2, palpites: 4, aceitos: 3 }])).toEqual({ principal: "Palpites da IA que você manteve: 75% (3 de 4).", comparacao: null });
+    expect(textoAcerto([{ versao: 1, palpites: 10, aceitos: 6 }, { versao: 2, palpites: 10, aceitos: 9 }])?.comparacao).toBe("Antes da melhoria: 60% de 10 · depois: 90% de 10.");
+  });
+});

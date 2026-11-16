@@ -9,6 +9,9 @@ import { Importacoes } from "@/components/ajustes/Importacoes";
 import { Regras } from "@/components/ajustes/Regras";
 import { GastosFixos } from "@/components/ajustes/GastosFixos";
 import { Sincronizacao } from "@/components/ajustes/Sincronizacao";
+import { AcertoDaIA } from "@/components/ajustes/AcertoDaIA";
+import { acertoDaIA } from "@/lib/categorize";
+import { iaLigada } from "@/lib/ai";
 import { estadoSync } from "@/lib/sync";
 import { listarFixos } from "@/lib/fixos";
 import { createClient } from "@/lib/supabase/server";
@@ -37,13 +40,14 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
   await connection();
   const pedido = filtroTransacoes.shape.mes.safeParse((await searchParams).mes);
   const mes = pedido.success ? pedido.data : hojeSP().slice(0, 7); // orçamento do mês de hoje
-  const [categorias, resumo, regras, importacoes, fixos, sync] = await Promise.all([
+  const [categorias, resumo, regras, importacoes, fixos, sync, acertos] = await Promise.all([
     listarCategoriasCompletas(),
     resumoParaTela(mes),
     listarRegras(),
     ultimasImportacoes(1000),
     listarFixos(),
     estadoSync(),
+    acertoDaIA(),
   ]);
   const gasto = new Map(resumo.porCategoria.map((f) => [f.categoriaId, f.centavos]));
   const linhas = categorias.map((c) => ({ ...c, gastoMesCentavos: gasto.get(c.id) ?? 0 }));
@@ -63,6 +67,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
         <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-3">
           <Outros importacoes={importacoes} />
           <Sincronizacao estado={sync} hoje={hojeSP()} />
+          <AcertoDaIA acertos={acertos} iaLigada={iaLigada()} />
         </div>
         <div className="min-w-0 min-[760px]:col-start-2 min-[760px]:row-start-2">
           <Aparencia />

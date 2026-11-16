@@ -439,6 +439,7 @@ export type Database = {
       transacoes: {
         Row: {
           alternativas_ia: number[] | null;
+          categoria_ia: number | null;
           categoria_id: number | null;
           confianca_ia: number | null;
           conta_id: number;
@@ -448,6 +449,7 @@ export type Database = {
           descricao_original_cifrada: string;
           entre_contas: boolean;
           hash: string;
+          ia_versao: number | null;
           id: number;
           ignorar_no_total: boolean;
           importacao_id: number | null;
@@ -459,6 +461,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           alternativas_ia?: number[] | null;
+          categoria_ia?: number | null;
           categoria_id?: number | null;
           confianca_ia?: number | null;
           conta_id: number;
@@ -468,6 +471,7 @@ export type Database = {
           descricao_original_cifrada: string;
           entre_contas?: boolean;
           hash: string;
+          ia_versao?: number | null;
           id?: number;
           ignorar_no_total?: boolean;
           importacao_id?: number | null;
@@ -478,6 +482,7 @@ export type Database = {
         };
         Update: {
           alternativas_ia?: number[] | null;
+          categoria_ia?: number | null;
           categoria_id?: number | null;
           confianca_ia?: number | null;
           conta_id?: number;
@@ -487,6 +492,7 @@ export type Database = {
           descricao_original_cifrada?: string;
           entre_contas?: boolean;
           hash?: string;
+          ia_versao?: number | null;
           id?: number;
           ignorar_no_total?: boolean;
           importacao_id?: number | null;
@@ -496,6 +502,13 @@ export type Database = {
           valor_cifrado?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "transacoes_categoria_ia_fkey";
+            columns: ["categoria_ia"];
+            isOneToOne: false;
+            referencedRelation: "categorias";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "transacoes_categoria_id_fkey";
             columns: ["categoria_id"];

@@ -5,9 +5,9 @@ import { readFileSync } from "node:fs";
 import { urlAdminTeste, urlAppTeste } from "../helpers/supabase-local";
 import { lerExtrato } from "@/lib/parse";
 import { importar, type EntradaImportacao } from "@/lib/importar";
-import { categorizarComIA } from "@/lib/categorize";
+import { acertoDaIA, categorizarComIA } from "@/lib/categorize";
 import { dicaDoMes } from "@/lib/analise";
-import { listarTransacoes } from "@/lib/transacoes";
+import { listarTransacoes, trocarCategoria } from "@/lib/transacoes";
 import { db } from "@/lib/db";
 import { conversarSobreReserva } from "@/lib/conselho-reserva-db";
 import { alterarConfiguracoes } from "@/lib/configuracoes";
@@ -178,5 +178,31 @@ describe("Como guardar mais (reserva)", () => {
     await alterarConfiguracoes({ metaReservaCentavos: 1500000 });
     iaSimulada(() => ({}), 500);
     expect((await conversarSobreReserva({ historico: [] })).fonte).toBe("app");
+  });
+});
+
+describe("medir a IA de categorização", () => {
+  it("guarda o palpite original e a versão; aceito = você não trocou; os exemplos parecidos vão no pedido", async () => {
+    const { recebidos } = iaSimulada((usuario) => {
+      const itens = [];
+      for (const linha of usuario.split("Classifique:")[1].split("\n")) {
+        const m = linha.match(/^(\d+)\. (.+)$/);
+        if (m) itens.push({ i: Number(m[1]), categoria: "Lazer", confianca: 0.9 });
+      }
+      return { itens };
+    });
+    await importar(entrada("nubank-exemplo.csv"));
+    // O pedido leva a descrição das categorias
+    expect(recebidos[0]).toContain("- Mercado: supermercado");
+    const ia = await admin<{ id: number; categoria_ia: number; ia_versao: number }[]>`select id, categoria_ia, ia_versao from transacoes where origem_categoria = 'ia' order by id`;
+    expect(ia.length).toBeGreaterThan(1);
+    expect(ia.every((x) => x.ia_versao === 2 && x.categoria_ia !== null)).toBe(true);
+    const total = ia.length;
+    expect(await acertoDaIA()).toEqual([{ versao: 2, palpites: total, aceitos: total }]);
+
+    // Você troca um: vira palpite não aceito
+    const compras = (await admin`select id from categorias where nome = 'Compras'`)[0].id as number;
+    await trocarCategoria(ia[0].id, { categoriaId: compras });
+    expect(await acertoDaIA()).toEqual([{ versao: 2, palpites: total, aceitos: total - 1 }]);
   });
 });

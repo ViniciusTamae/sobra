@@ -61,6 +61,7 @@ App pessoal de controle de gastos. A especificação completa está em docs/SPEC
 - Testes: vitest.config/vitest.int.config zeram CLOUDFLARE_*/PLUGGY_*/CRON_SECRET (o .env.local carregado no terminal nunca liga IA ou Pluggy reais nos testes).
 - Pix no trecho da regra: só o nome (lib/padrao.ts nomeDaTransferencia; prefixos de Pix/TED de vários bancos). No lote, "Editar trecho" com contador (components/gastos/useAlcanceDoTrecho.ts). Mapa das próximas tarefas: docs/MAPA.md.
 - Duplicados (lib/duplicados.ts + duplicados-db.ts, /gastos/duplicados, POST /api/duplicados): conta|dia|valor|nome (nomeParaComparar = trecho da regra). Import e sync devolvem `duplicados`. Cópia apagada vira hash em transacoes_apagadas e o pipeline trata como "já existe"; "são diferentes" = HMAC em duplicados_ignorados (migration 0012).
+- IA de categorização v2 (lib/ia-categorizacao.ts VERSAO_PEDIDO = 2): escolherExemplos (até 25 exemplos seus parecidos com o lote, de até 300 candidatos), descreverCategorias (o que entra em cada uma + lojas suas). Palpite original em transacoes.categoria_ia + ia_versao (migration 0013); acertoDaIA = palpites decididos em que categoria_id = categoria_ia; painel em Ajustes. Fine-tune só se isso não bastar (docs/MAPA.md).
 - Cada categoria tem cor única (índice categorias_cor_unica); paleta em lib/cores.ts, igual à migration 0004.
 - Tipos do banco: `npm run db:types` depois de mudar migrations. Banco local do zero: `npm run db:reset`.
 - Login por e-mail = código de 6 dígitos (verifyOtp) + link de reserva; template em supabase/templates/magic_link.html.
