@@ -11,7 +11,17 @@ describe("sugerirPadrao", () => {
     ["Transferência recebida pelo Pix - EMPRESA EXEMPLO LTDA - 00.000.000/0001-00 - BANCO", "EMPRESA EXEMPLO LTDA"],
     ["Transferência Recebida - Beltrano Exemplo - •••.000.000-•• - NU PAGAMENTOS", "BELTRANO EXEMPLO"],
     ["Ec *Loja Exemplo - Parcela 4/4", "LOJA EXEMPLO"],
-    ["iFood - NuPay", "IFOOD - NUPAY"],
+    ["iFood - NuPay", "IFOOD"],
+    // O mesmo lugar escrito diferente no CSV e no banco (Pluggy) vira o mesmo trecho
+    ["PADARIA EXEMPLO SAO PAULO BR", "PADARIA EXEMPLO"],
+    ["Padaria Exemplo Sao Paulo", "PADARIA EXEMPLO"],
+    ["Padaria Exemplo SP", "PADARIA EXEMPLO"],
+    ["Uber *Trip Help.Uber.Com", "UBER TRIP"],
+    ["UBER* TRIP", "UBER TRIP"],
+    ["MERCADO EXEMPLO 0123 SAO PAULO BRA", "MERCADO EXEMPLO"],
+    ["Loja Exemplo Ltda", "LOJA EXEMPLO"],
+    ["Netflix.com", "NETFLIX.COM"], // só sobraria o domínio: mantém
+    ["SP", "SP"], // curto demais para tirar o fim: mantém
     ["Pix", "PIX"], // não sobra nada além do prefixo: mantém
   ])("%s → %s", (descricao, esperado) => {
     expect(sugerirPadrao(descricao)).toBe(esperado);

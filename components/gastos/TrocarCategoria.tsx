@@ -1,12 +1,41 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { sugerirPadrao } from "@/lib/padrao";
 import { CORES, primeiraCorLivre } from "@/lib/cores";
 import { ehTransferencia } from "@/lib/privacidade";
 
 export type OpcaoCategoria = { id: number; nome: string; cor: string };
+
+type Alcance = "tudo" | "proximos" | "existentes";
+const ALCANCES: [Alcance, string][] = [
+  ["tudo", "Antigos e próximos"],
+  ["proximos", "Só nos próximos"],
+  ["existentes", "Só nos que já existem"],
+];
+
+const gastos = (n: number) => `${n} gasto${n === 1 ? "" : "s"}`;
+const meses = (n: number) => `${n} ${n === 1 ? "mês" : "meses"}`;
+
+/** "Combina com 12 gastos sem categoria em 5 meses": o que o trecho pegaria hoje (fora este gasto). */
+function useAlcanceDoTrecho(padrao: string, excluirId: number, ligado: boolean) {
+  const [r, setR] = useState<{ padrao: string; gastos: number; meses: number; invalido?: boolean } | null>(null);
+  useEffect(() => {
+    if (!ligado || padrao.trim().length === 0) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      const res = await fetch(`/api/regras/previa?padrao=${encodeURIComponent(padrao)}&excluir=${excluirId}`, { signal: ctrl.signal }).catch(() => null);
+      const j = res?.ok ? ((await res.json().catch(() => null)) as { gastos: number; meses: number; invalido?: boolean } | null) : null;
+      if (j) setR({ padrao, ...j });
+    }, 300);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [padrao, excluirId, ligado]);
+  return r && r.padrao === padrao ? r : null;
+}
 
 /**
  * Escolher a categoria de um gasto, com "Usar sempre para …" (cria a regra e aplica nos gastos sem categoria).
@@ -145,6 +174,8 @@ export function TrocarCategoria({
   }
   const [verTodas, setVerTodas] = useState(sugeridas.length === 0);
   const [padrao, setPadrao] = useState(() => sugerirPadrao(descricao));
+  const [alcance, setAlcance] = useState<Alcance>("tudo");
+  const previa = useAlcanceDoTrecho(padrao, transacaoId, usarSempre);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [criadas, setCriadas] = useState<OpcaoCategoria[]>([]);
@@ -165,7 +196,7 @@ export function TrocarCategoria({
     const res = await fetch(`/api/transacoes/${transacaoId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ categoriaId: escolhida, ...(usarSempre ? { criarRegra: { padrao } } : {}) }),
+      body: JSON.stringify({ categoriaId: escolhida, ...(usarSempre ? { criarRegra: { padrao, alcance } } : {}) }),
     });
     setSalvando(false);
     if (res.status === 401) return router.push("/entrar?next=/gastos");
@@ -173,12 +204,17 @@ export function TrocarCategoria({
       const j = (await res.json().catch(() => ({}))) as { erro?: string };
       return setErro(j.erro ? `Não deu para salvar: ${j.erro}.` : "Não deu para salvar. Tente de novo.");
     }
-    const { aplicadaEm } = (await res.json()) as { aplicadaEm: number };
+    const { aplicadaEm, meses: nMeses = 0 } = (await res.json()) as { aplicadaEm: number; meses?: number };
     const nome = todas.find((c) => c.id === escolhida)?.nome ?? "";
+    const nosAntigos = aplicadaEm > 0 ? `aplicada em mais ${gastos(aplicadaEm)} de ${meses(nMeses)}` : "nenhum gasto antigo combinou com o trecho";
     aoTerminar(
-      usarSempre
-        ? `Agora em ${nome}. Regra criada${aplicadaEm > 0 ? ` e aplicada em mais ${aplicadaEm} gasto${aplicadaEm > 1 ? "s" : ""}` : ""}.`
-        : `Agora em ${nome}.`,
+      !usarSempre
+        ? `Agora em ${nome}.`
+        : alcance === "proximos"
+          ? `Agora em ${nome}. Regra criada para os próximos gastos.`
+          : alcance === "existentes"
+            ? `Agora em ${nome}. Sem regra para o futuro; ${aplicadaEm > 0 ? `mais ${gastos(aplicadaEm)} de ${meses(nMeses)} mudaram` : "nenhum gasto antigo combinou com o trecho"}.`
+            : `Agora em ${nome}. Regra criada e ${nosAntigos}.`,
     );
     if (atualizar) router.refresh();
   }
@@ -274,6 +310,50 @@ export function TrocarCategoria({
           maxLength={80}
           className="valor min-h-11 w-full rounded-campo border border-linha bg-campo px-4 text-[15px] font-semibold uppercase focus:border-texto focus:outline-none"
         />
+      )}
+      {usarSempre && (
+        <>
+          <p className="mt-2 text-[13px]" aria-live="polite" data-testid="previa-regra">
+            {previa === null ? (
+              <span className="text-apagado">Contando os gastos que o trecho pega…</span>
+            ) : previa.invalido ? (
+              <span className="font-semibold text-estouro">Use pelo menos 3 letras ou números.</span>
+            ) : previa.gastos === 0 ? (
+              <span className="font-semibold">
+                Nenhum outro gasto sem categoria tem esse trecho. Se os antigos estão escritos diferente, deixe só o nome da loja.
+              </span>
+            ) : (
+              <span>
+                Combina com <strong>{gastos(previa.gastos)}</strong> sem categoria em <strong>{meses(previa.meses)}</strong>.
+              </span>
+            )}
+          </p>
+          <fieldset className="mt-3">
+            <legend className="mb-1.5 text-[14px] font-bold">Aplicar em</legend>
+            <div className="grid gap-1.5 min-[480px]:grid-cols-3" role="radiogroup" aria-label="Aplicar em">
+              {ALCANCES.map(([v, rotulo]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={alcance === v}
+                  onClick={() => setAlcance(v)}
+                  className={`min-h-11 rounded-campo border px-3 text-[14px] font-semibold ${alcance === v ? "border-texto bg-texto text-fundo" : "border-linha hover:border-texto"}`}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[12px] text-apagado">
+              {alcance === "proximos"
+                ? "Cria a regra; os gastos que já existem ficam como estão."
+                : alcance === "existentes"
+                  ? "Categoriza os que já existem; nada muda nos próximos."
+                  : "Cria a regra e já categoriza os que existem."}{" "}
+              {alcance !== "proximos" && "Nos antigos, só gasto sem categoria ou para revisar: o que você escolheu fica."}
+            </p>
+          </fieldset>
+        </>
       )}
 
       {erro && <p role="alert" className="mt-3 text-[14px] font-semibold text-estouro">{erro}</p>}

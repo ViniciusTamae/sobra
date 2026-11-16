@@ -17,7 +17,7 @@ export async function DELETE(_request: NextRequest, ctx: RouteContext<"/api/tran
   }
 }
 
-/** Troca a categoria; com criarRegra: { padrao } cria a regra e aplica nos gastos sem categoria. */
+/** Troca a categoria; com criarRegra: { padrao, alcance } cria a regra e/ou aplica nos gastos sem categoria. */
 export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/transacoes/[id]">) {
   if (!(await usuarioAutorizado())) return naoAutenticado();
   const id = parametro.safeParse((await ctx.params).id);
@@ -27,7 +27,7 @@ export async function PATCH(request: NextRequest, ctx: RouteContext<"/api/transa
   try {
     const r = await trocarCategoria(id.data, entrada.data);
     if (!r.encontrada) return NextResponse.json({ erro: "não encontrada" }, { status: 404 });
-    return NextResponse.json({ aplicadaEm: r.aplicadaEm });
+    return NextResponse.json({ aplicadaEm: r.aplicadaEm, meses: r.meses });
   } catch (e) {
     if (e instanceof PadraoInvalido) return NextResponse.json({ erro: "padrão da regra inválido (mín. 3 letras ou números)" }, { status: 400 });
     if (e instanceof Error && /foreign key/.test(e.message)) return NextResponse.json({ erro: "categoria não existe" }, { status: 400 });

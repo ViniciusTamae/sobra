@@ -7,7 +7,7 @@ import { lerExtrato } from "@/lib/parse";
 import { importar, type EntradaImportacao } from "@/lib/importar";
 import { alterarCategoria, CategoriaProtegida, CorRepetida, criarCategoria, DestinoInvalido, excluirCategoria, listarCategoriasCompletas, NomeRepetido } from "@/lib/categorias";
 import { excluirRegra, listarRegras } from "@/lib/regras";
-import { listarTransacoes, PadraoInvalido, todasAsTransacoes, trocarCategoria } from "@/lib/transacoes";
+import { listarTransacoes, PadraoInvalido, previaDaRegra, todasAsTransacoes, trocarCategoria } from "@/lib/transacoes";
 import { resumoParaTela } from "@/lib/resumo";
 import { gerarCsv } from "@/lib/exportar";
 import { db } from "@/lib/db";
@@ -100,7 +100,7 @@ describe("trocar categoria e 'usar sempre'", () => {
     const [ze] = await listarTransacoes({ mes: "2026-10", busca: "loja do ze" });
     expect(ze).toMatchObject({ categoriaId: null, precisaRevisao: true });
     const lazer = await idCategoria("Lazer");
-    expect(await trocarCategoria(ze.id, { categoriaId: lazer })).toEqual({ encontrada: true, aplicadaEm: 0 });
+    expect(await trocarCategoria(ze.id, { categoriaId: lazer })).toEqual({ encontrada: true, aplicadaEm: 0, meses: 0 });
     const [depois] = await listarTransacoes({ mes: "2026-10", busca: "loja do ze" });
     expect(depois).toMatchObject({ categoriaId: lazer, precisaRevisao: false, origem: "manual" });
   });
@@ -139,6 +139,35 @@ describe("trocar categoria e 'usar sempre'", () => {
     expect(r.aplicadaEm).toBe(2);
     const [bar] = await listarTransacoes({ mes: "2026-10", busca: "bar exemplo" });
     expect(bar.categoriaNome).toBe("Delivery");
+  });
+
+  it("alcance: 'só nos próximos' cria a regra sem mexer nos antigos; 'só nos que já existem' não cria regra", async () => {
+    await importar(entrada("nubank-exemplo.csv"));
+    const compras = await idCategoria("Compras");
+    const antes = (await listarRegras()).length;
+    const [p1] = await listarTransacoes({ mes: "2026-10", busca: "colchoes" });
+
+    const proximos = await trocarCategoria(p1.id, { categoriaId: compras, criarRegra: { padrao: "exemplo", alcance: "proximos" } });
+    expect(proximos).toEqual({ encontrada: true, aplicadaEm: 0, meses: 0 });
+    expect((await listarRegras()).length).toBe(antes + 1);
+    const [passagens] = await listarTransacoes({ mes: "2026-10", busca: "passagens" });
+    expect(passagens.categoriaId).toBeNull();
+
+    await excluirRegra((await listarRegras())[0].id);
+    const existentes = await trocarCategoria(p1.id, { categoriaId: compras, criarRegra: { padrao: "exemplo", alcance: "existentes" } });
+    expect(existentes).toMatchObject({ aplicadaEm: 2, meses: 1 });
+    expect((await listarRegras()).length).toBe(antes); // nenhuma regra nova
+  });
+
+  it("prévia do trecho: conta os gastos sem categoria que ele pegaria, em quantos meses (sem gravar nada)", async () => {
+    await importar(entrada("nubank-exemplo.csv"));
+    const [p1] = await listarTransacoes({ mes: "2026-10", busca: "colchoes" });
+    expect(await previaDaRegra("exemplo", p1.id)).toEqual({ gastos: 2, meses: 1 });
+    expect(await previaDaRegra("exemplo", null)).toEqual({ gastos: 3, meses: 1 }); // com o próprio
+    expect(await previaDaRegra("nada parecido", null)).toEqual({ gastos: 0, meses: 0 });
+    expect(await previaDaRegra("z", null)).toBeNull();
+    const [depois] = await listarTransacoes({ mes: "2026-10", busca: "colchoes" });
+    expect(depois.categoriaId).toBeNull();
   });
 
   it("padrão curto demais é recusado", async () => {

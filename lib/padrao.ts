@@ -42,8 +42,48 @@ export function sugerirPadrao(descricao: string): string {
       }
     }
   }
-  if (transferencia) s = s.split(" - ")[0];
-  return s.slice(0, 60).trim();
+  if (transferencia) return s.split(" - ")[0].slice(0, 60).trim();
+  const curto = semSufixos(s);
+  return (curto.replace(/[^A-Z0-9]/g, "").length >= 3 ? curto : s).slice(0, 60).trim();
+}
+
+/** Estados (UF) e cidades que as maquininhas põem no fim da descrição ("PADARIA EXEMPLO SAO PAULO BR"). */
+const UFS = new Set("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" "));
+const CIDADES = [
+  "SAO PAULO", "RIO DE JANEIRO", "BELO HORIZONTE", "PORTO ALEGRE", "SAO BERNARDO DO CAMPO", "SAO BERNARDO", "SANTO ANDRE",
+  "SAO CAETANO DO SUL", "SAO JOSE DOS CAMPOS", "RIBEIRAO PRETO", "CURITIBA", "BRASILIA", "SALVADOR", "RECIFE", "FORTALEZA",
+  "CAMPINAS", "OSASCO", "SANTOS", "GUARULHOS", "BARUERI", "SOROCABA", "JUNDIAI", "NITEROI", "FLORIANOPOLIS", "GOIANIA",
+  "MANAUS", "BELEM", "VITORIA", "CUIABA", "NATAL", "MACEIO", "JOAO PESSOA", "TERESINA", "ARACAJU", "CAMPO GRANDE", "OSASC",
+];
+/** Pedaços que não identificam a loja: país, meio de pagamento, "HELP" e afins. */
+const RUIDO = new Set(["BR", "BRA", "BRASIL", "BRAZIL", "NUPAY", "HELP", "LTDA", "ME", "EIRELI", "SA", "S/A", "COM"]);
+
+/**
+ * Tira do fim o que muda de um extrato para outro e não identifica a loja: cidade/UF, país, domínio
+ * ("HELP.UBER.COM"), números/códigos e o meio de pagamento ("IFOOD - NUPAY" → "IFOOD").
+ * Assim a mesma loja casa vindo do CSV e do banco (Pluggy), que escrevem o fim diferente.
+ */
+export function semSufixos(s: string): string {
+  let palavras = s
+    .split(" ")
+    .filter((p) => p && p !== "-" && !/\d/.test(p) && !/\.[A-Z]/.test(p)); // números/códigos e domínios (UBER.COM)
+  let mudou = true;
+  while (mudou && palavras.length > 1) {
+    mudou = false;
+    const fim = palavras[palavras.length - 1];
+    if (UFS.has(fim) || RUIDO.has(fim)) {
+      palavras = palavras.slice(0, -1);
+      mudou = true;
+      continue;
+    }
+    const texto = palavras.join(" ");
+    const cidade = CIDADES.find((c) => texto.endsWith(` ${c}`) && texto.length > c.length + 1);
+    if (cidade) {
+      palavras = texto.slice(0, -cidade.length - 1).split(" ");
+      mudou = true;
+    }
+  }
+  return palavras.join(" ").replace(/[\s-]+$/, "").trim();
 }
 
 /** Valida e normaliza um padrão digitado. Precisa de pelo menos 3 caracteres úteis. */

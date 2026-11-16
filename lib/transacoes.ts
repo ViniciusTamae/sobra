@@ -299,17 +299,44 @@ export async function ultimasImportacoes(
 
 export const trocaDeCategoria = z.object({
   categoriaId: z.number().int().positive().nullable(),
-  /** "Usar sempre para …": cria a regra e aplica nos gastos sem categoria que casam. */
-  criarRegra: z.object({ padrao: z.string().trim().min(1).max(80) }).optional(),
+  /**
+   * "Usar sempre para …". alcance:
+   * - tudo (padrão): cria a regra e já categoriza os gastos que existem;
+   * - proximos: só cria a regra (vale para as próximas importações/sincronizações);
+   * - existentes: só categoriza os que existem, sem criar regra.
+   * Nos que existem, só mexe em gasto sem categoria ou "para revisar": o que você escolheu na mão fica.
+   */
+  criarRegra: z
+    .object({ padrao: z.string().trim().min(1).max(80), alcance: z.enum(["tudo", "proximos", "existentes"]).default("tudo") })
+    .optional(),
 });
 
 export class PadraoInvalido extends Error {}
 
+/** Gastos que existem hoje e que um trecho pegaria (sem categoria ou "para revisar", fora o próprio). */
+async function pendentesQueCasam(sql: postgres.Sql, padrao: string, excluirId: number | null) {
+  const pendentes = await sql<{ id: number; descricao_cifrada: string; mes_referencia: string }[]>`
+    select id, descricao_cifrada, mes_referencia from transacoes
+     where (categoria_id is null or precisa_revisao) and not ignorar_no_total and id <> ${excluirId ?? -1}`;
+  const regra = [{ id: 0, padrao, categoriaId: 1 }];
+  return pendentes.filter((p) => categorizarPorRegras(decifrar(p.descricao_cifrada, CTX.descricao), regra) !== null);
+}
+
+export type Alcance = { gastos: number; meses: number };
+
+/** Prévia do "Usar sempre": quantos gastos sem categoria o trecho pegaria hoje, e em quantos meses. */
+export async function previaDaRegra(padraoDigitado: string, excluirId: number | null): Promise<Alcance | null> {
+  const padrao = normalizarPadrao(padraoDigitado);
+  if (!padrao) return null;
+  const casam = await pendentesQueCasam(db(), padrao, excluirId);
+  return { gastos: casam.length, meses: new Set(casam.map((c) => c.mes_referencia)).size };
+}
+
 /** Troca a categoria de um gasto (vira "manual" e sai de "para revisar"); opcionalmente cria a regra. */
 export async function trocarCategoria(
   id: number,
-  t: z.infer<typeof trocaDeCategoria>,
-): Promise<{ encontrada: boolean; aplicadaEm: number }> {
+  t: z.input<typeof trocaDeCategoria>,
+): Promise<{ encontrada: boolean; aplicadaEm: number; meses: number }> {
   const padrao = t.criarRegra ? normalizarPadrao(t.criarRegra.padrao) : null;
   if (t.criarRegra && !padrao) throw new PadraoInvalido();
   if (t.criarRegra && t.categoriaId === null) throw new PadraoInvalido();
@@ -319,28 +346,22 @@ export async function trocarCategoria(
     const r = await sql`
       update transacoes set categoria_id = ${t.categoriaId}, origem_categoria = 'manual', precisa_revisao = false, alternativas_ia = null
        where id = ${id}`;
-    if (r.count === 0) return { encontrada: false, aplicadaEm: 0 };
+    if (r.count === 0) return { encontrada: false, aplicadaEm: 0, meses: 0 };
 
     let aplicadaEm = 0;
-    if (padrao && t.categoriaId !== null) {
-      const regraId = await salvarRegra(padrao, t.categoriaId, sql);
-      // Reaplica só nos gastos ainda sem categoria (não mexe no que você já escolheu).
-      const pendentes = await sql<{ id: number; descricao_cifrada: string }[]>`
-        select id, descricao_cifrada from transacoes where (categoria_id is null or precisa_revisao) and not ignorar_no_total`;
-      const regra = [{ id: regraId, padrao, categoriaId: t.categoriaId }];
-      for (const p of pendentes) {
-        if (
-          categorizarPorRegras(
-            decifrar(p.descricao_cifrada, CTX.descricao),
-            regra,
-          ) !== null
-        ) {
+    const meses = new Set<string>();
+    if (padrao && t.categoriaId !== null && t.criarRegra) {
+      const alcance = t.criarRegra.alcance ?? "tudo";
+      if (alcance !== "existentes") await salvarRegra(padrao, t.categoriaId, sql);
+      if (alcance !== "proximos") {
+        for (const p of await pendentesQueCasam(sql, padrao, id)) {
           await sql`update transacoes set categoria_id = ${t.categoriaId}, origem_categoria = 'regra', precisa_revisao = false, alternativas_ia = null where id = ${p.id}`;
           aplicadaEm++;
+          meses.add(p.mes_referencia);
         }
       }
     }
-    return { encontrada: true, aplicadaEm };
+    return { encontrada: true, aplicadaEm, meses: meses.size };
   });
 }
 

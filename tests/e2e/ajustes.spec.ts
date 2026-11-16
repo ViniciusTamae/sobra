@@ -126,6 +126,43 @@ test("gastos: escolher categoria com 'usar sempre' cria a regra e aplica nos out
   expect(regras[0]).toMatchObject({ padrao: "JOSEMARIA", categoriaNome: "Mercado" });
 });
 
+test("usar sempre: mostra quantos gastos o trecho pega e deixa escolher antigos e próximos, só próximos ou só os que existem", async ({ page, isMobile }) => {
+  await entrar(page, EMAIL_TESTE);
+  await importarAmbos(page);
+  await page.goto("/gastos?mes=2026-10");
+  const lista = isMobile ? page.locator("section[aria-label]") : page.locator("table");
+  const detalhes = page.getByRole("dialog", { name: "Detalhes do gasto" });
+
+  // "Só nos próximos": cria a regra e não mexe nos antigos
+  const quantosPega = async () => (await (await page.request.get("/api/regras/previa?padrao=exemplo")).json()).gastos as number;
+  const antes = await quantosPega();
+  expect(antes).toBeGreaterThan(1);
+  await lista.getByText(/colch/i).filter({ visible: true }).first().click();
+  await detalhes.getByRole("button", { name: "Compras" }).click();
+  const trecho = detalhes.getByLabel("Trecho da descrição para a regra");
+  await trecho.fill("exemplo");
+  await expect(detalhes.getByTestId("previa-regra")).toHaveText(/^Combina com \d+ gastos? sem categoria em \d+ (mês|meses)\.$/);
+  await detalhes.getByRole("radio", { name: "Só nos próximos" }).click();
+  await detalhes.getByRole("button", { name: "Salvar categoria" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Agora em Compras. Regra criada para os próximos gastos." })).toBeVisible();
+  expect(await quantosPega()).toBe(antes - 1); // só o próprio gasto saiu de "sem categoria"
+
+  // Trecho que não pega nada: avisa antes de salvar
+  await page.reload();
+  await lista.getByText(/passagens/i).filter({ visible: true }).first().click();
+  await detalhes.getByRole("button", { name: "Lazer" }).click();
+  await detalhes.getByRole("checkbox", { name: /Usar sempre/ }).check(); // já categorizado pela IA: vem desligado
+  await detalhes.getByLabel("Trecho da descrição para a regra").fill("nada parecido aqui");
+  await expect(detalhes.getByTestId("previa-regra")).toContainText("Nenhum outro gasto sem categoria tem esse trecho");
+
+  // "Antigos e próximos" (padrão): aplica nos que existem e diz quantos
+  await detalhes.getByLabel("Trecho da descrição para a regra").fill("exemplo");
+  await expect(detalhes.getByTestId("previa-regra")).toHaveText(/^Combina com \d+ gastos? sem categoria em \d+ (mês|meses)\.$/);
+  await expect(detalhes.getByRole("radio", { name: "Antigos e próximos" })).toHaveAttribute("aria-checked", "true");
+  await detalhes.getByRole("button", { name: "Salvar categoria" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Agora em Lazer\. Regra criada e aplicada em mais \d+ gastos? de \d+ (mês|meses)\.$/ })).toBeVisible();
+});
+
 test("mês: gráfico 'Quanto sobrou por mês' com 6 meses, igual ao /api/resumo", async ({ page, isMobile }) => {
   test.skip(isMobile, "mesmo componente nos dois tamanhos; basta um");
   await entrar(page, EMAIL_TESTE);
