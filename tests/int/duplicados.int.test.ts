@@ -73,4 +73,40 @@ describe("conferir duplicados", () => {
     const ids = (await admin`select id from transacoes order by id`).map((x) => x.id as number);
     await expect(decidirDuplicado({ ids, decisao: "apagar_copias" })).rejects.toBeInstanceOf(GrupoInvalido);
   });
+
+  it("arquivo × banco com valor diferente: aparece para conferir, fica o escolhido com a sua categoria e a cópia não volta", async () => {
+    await importar(fatura([["2026-10-05", "Curso Exemplo - Parcela 2/10", -45000]]));
+    const educacao = (await admin`select id from categorias where nome = 'Educação'`)[0].id as number;
+    const [{ id: doArquivo }] = await admin`select id from transacoes`;
+    await trocarCategoria(doArquivo as number, { categoriaId: educacao });
+
+    // O banco traz a mesma compra com outro valor: o casamento automático (mesmo valor) não pega
+    const doSync = {
+      arquivo: "Nubank (sincronizado)",
+      tipo: "cartao" as const,
+      formato: "pluggy" as const,
+      faturaAberta: false,
+      transacoes: [{ data: "2026-10-05", descricaoOriginal: "CURSO EXEMPLO", valorCentavos: -46200, idExterno: "tx-curso", ignorarNoTotal: false, mesReferencia: "2026-11" }],
+    };
+    expect((await importar(doSync)).duplicados).toBe(1);
+    const [g] = await listarDuplicados();
+    expect(g.tipo).toBe("entre_fontes");
+    expect(g.linhas.map((l) => [l.fonte, l.valorCentavos])).toEqual([["arquivo", -45000], ["banco", -46200]]);
+
+    // Fica o do banco; a categoria que você escolheu no do arquivo vai junto
+    const banco = g.linhas[1].id;
+    expect(await decidirDuplicado({ ids: g.linhas.map((l) => l.id), decisao: "apagar_copias", fica: banco })).toEqual({ apagadas: 1, fica: banco });
+    const linhas = await admin`select id, categoria_id, origem_categoria from transacoes`;
+    expect(linhas).toEqual([{ id: banco, categoria_id: educacao, origem_categoria: "manual" }]);
+
+    // Nem a fatura nem o sync trazem a cópia de volta
+    expect(await importar(fatura([["2026-10-05", "Curso Exemplo - Parcela 2/10", -45000]]))).toMatchObject({ inseridas: 0, duplicados: 0 });
+    expect(await importar(doSync)).toMatchObject({ inseridas: 0, duplicados: 0 });
+  });
+
+  it("'fica' precisa ser do grupo", async () => {
+    await importar(fatura([["2026-10-30", "Uber *Trip", -1980], ["2026-10-30", "Uber *Trip", -1980]]));
+    const [g] = await listarDuplicados();
+    await expect(decidirDuplicado({ ids: g.linhas.map((l) => l.id), decisao: "apagar_copias", fica: 999 })).rejects.toBeInstanceOf(GrupoInvalido);
+  });
 });

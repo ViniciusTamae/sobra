@@ -3,14 +3,14 @@ import type postgres from "postgres";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { decifrar, decifrarCentavos, hmac } from "@/lib/crypto";
-import { acharDuplicados, chaveDuplicado, qualFica, type LinhaDup } from "@/lib/duplicados";
+import { acharDuplicados, qualFica, type LinhaDup, type TipoDup } from "@/lib/duplicados";
 
 const CTX_CHAVE = "duplicados.chave";
 
 export type LinhaDuplicada = LinhaDup & { categoriaNome: string | null; categoriaCor: string | null; fonte: "arquivo" | "banco" | "manual"; contaNome: string };
-export type GrupoDuplicado = { chave: string; linhas: LinhaDuplicada[]; fica: number };
+export type GrupoDuplicado = { chave: string; tipo: TipoDup; linhas: LinhaDuplicada[]; fica: number };
 
-/** Só os dias com 2+ lançamentos na mesma conta (filtro barato no banco, sem decifrar tudo). */
+/** Só lançamentos com outro na mesma conta a até 1 dia (filtro barato no banco, sem decifrar tudo). */
 async function candidatos(sql: postgres.Sql): Promise<LinhaDuplicada[]> {
   const r = await sql<
     {
@@ -34,7 +34,8 @@ async function candidatos(sql: postgres.Sql): Promise<LinhaDuplicada[]> {
       join contas c on c.id = t.conta_id
       left join categorias k on k.id = t.categoria_id
       left join importacoes i on i.id = t.importacao_id
-     where (t.conta_id, t.data) in (select conta_id, data from transacoes group by 1, 2 having count(*) > 1)`;
+     where exists (select 1 from transacoes o
+                    where o.conta_id = t.conta_id and o.id <> t.id and o.data between t.data - 1 and t.data + 1)`;
   return r.map((l) => ({
     id: l.id,
     contaId: l.conta_id,
@@ -68,31 +69,39 @@ export async function contarDuplicados(sql: postgres.Sql = db()): Promise<number
 export const decisaoDuplicado = z.object({
   ids: z.array(z.number().int().positive()).min(2).max(20),
   decisao: z.enum(["apagar_copias", "diferentes"]),
+  /** Qual fica quando é duplicado (escolhido na tela); sem ele, qualFica. */
+  fica: z.number().int().positive().optional(),
 });
 
 export class GrupoInvalido extends Error {}
 
 /**
- * Aplica a decisão. O servidor confere de novo que os ids formam um grupo de duplicados (mesma chave).
- * - apagar_copias: fica um (qualFica) e as cópias são apagadas; o hash delas vai para transacoes_apagadas
- *   (a próxima importação/sincronização não traz de volta).
+ * Aplica a decisão. O servidor confere de novo que os ids formam um grupo de duplicados.
+ * - apagar_copias: fica um (o escolhido ou qualFica) e as cópias são apagadas; o hash delas vai para
+ *   transacoes_apagadas (a próxima importação/sincronização não traz de volta). Se a cópia tinha a sua
+ *   categoria e a que fica não, a categoria passa para a que fica.
  * - diferentes: guarda o HMAC da chave; não pergunta de novo.
  */
 export async function decidirDuplicado(e: z.infer<typeof decisaoDuplicado>): Promise<{ apagadas: number; fica: number | null }> {
   return db().begin(async (tx) => {
     const sql = tx as unknown as postgres.Sql;
-    const todas = await candidatos(sql);
-    const linhas = todas.filter((l) => e.ids.includes(l.id));
-    if (linhas.length !== new Set(e.ids).size || new Set(linhas.map(chaveDuplicado)).size !== 1) throw new GrupoInvalido();
-    const chave = chaveDuplicado(linhas[0]);
+    const pedidos = new Set(e.ids);
+    const grupo = acharDuplicados(await candidatos(sql), () => false).find(
+      (g) => g.linhas.length === pedidos.size && g.linhas.every((l) => pedidos.has(l.id)),
+    );
+    if (!grupo || (e.fica !== undefined && !pedidos.has(e.fica))) throw new GrupoInvalido();
     if (e.decisao === "diferentes") {
-      await sql`insert into duplicados_ignorados (chave_hash) values (${hmac(chave, CTX_CHAVE)}) on conflict do nothing`;
+      await sql`insert into duplicados_ignorados (chave_hash) values (${hmac(grupo.chave, CTX_CHAVE)}) on conflict do nothing`;
       return { apagadas: 0, fica: null };
     }
-    const fica = qualFica(linhas).id;
-    const apagar = linhas.filter((l) => l.id !== fica).map((l) => l.id);
+    const fica = grupo.linhas.find((l) => l.id === e.fica) ?? qualFica(grupo.linhas);
+    const apagar = grupo.linhas.filter((l) => l.id !== fica.id).map((l) => l.id);
+    const suaEscolha = grupo.linhas.find((l) => l.id !== fica.id && l.origem === "manual" && l.categoriaId !== null);
+    if (suaEscolha && fica.origem !== "manual") {
+      await sql`update transacoes set categoria_id = ${suaEscolha.categoriaId}, origem_categoria = 'manual', precisa_revisao = false where id = ${fica.id}`;
+    }
     await sql`insert into transacoes_apagadas (hash) select hash from transacoes where id = any(${apagar}) on conflict do nothing`;
     const r = await sql`delete from transacoes where id = any(${apagar})`;
-    return { apagadas: r.count, fica };
+    return { apagadas: r.count, fica: fica.id };
   });
 }

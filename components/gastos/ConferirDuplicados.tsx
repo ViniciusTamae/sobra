@@ -20,13 +20,13 @@ export function ConferirDuplicados({ grupos }: { grupos: GrupoDuplicado[] }) {
   const [aviso, setAviso] = useState<{ tom: "ok" | "erro"; texto: string } | null>(null);
   const visiveis = grupos.filter((g) => !feitos.has(g.chave));
 
-  async function decidir(g: GrupoDuplicado, decisao: "apagar_copias" | "diferentes") {
+  async function decidir(g: GrupoDuplicado, decisao: "apagar_copias" | "diferentes", fica?: number) {
     setSalvando(g.chave);
     setAviso(null);
     const res = await fetch("/api/duplicados", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: g.linhas.map((l) => l.id), decisao }),
+      body: JSON.stringify({ ids: g.linhas.map((l) => l.id), decisao, fica }),
     }).catch(() => null);
     setSalvando(null);
     if (res?.status === 401) return router.push("/entrar?next=/gastos/duplicados");
@@ -50,7 +50,7 @@ export function ConferirDuplicados({ grupos }: { grupos: GrupoDuplicado[] }) {
       <p className="text-[15px] text-apagado" aria-live="polite" data-testid="dup-resumo">
         {visiveis.length === 0
           ? "Nenhum possível duplicado. Tudo certo por aqui."
-          : `${visiveis.length === 1 ? "1 caso" : `${visiveis.length} casos`} com a mesma conta, o mesmo dia, o mesmo valor e o mesmo nome. Duas compras iguais no mesmo dia podem ser reais: confira antes.`}
+          : `${visiveis.length === 1 ? "1 caso" : `${visiveis.length} casos`} com a mesma conta e o mesmo nome no mesmo dia (ou com 1 dia de diferença, quando um veio do arquivo e o outro do banco). Duas compras iguais podem ser reais: confira antes.`}
       </p>
       {aviso && (
         <p role="status" className={`mt-3 rounded-campo px-3 py-2 text-[14px] font-semibold ${aviso.tom === "erro" ? "text-estouro" : "bg-campo"}`}>
@@ -63,10 +63,12 @@ export function ConferirDuplicados({ grupos }: { grupos: GrupoDuplicado[] }) {
             <section aria-label={`Possível duplicado: ${descricaoCurta(g.linhas[0].descricaoOriginal)}`} className="py-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="min-w-0 truncate text-[16px] font-bold uppercase">{descricaoCurta(g.linhas[0].descricaoOriginal)}</h2>
-                <span className="valor shrink-0 text-[15px] font-bold">{valor(g.linhas[0].valorCentavos)}</span>
+                {g.tipo === "igual" && <span className="valor shrink-0 text-[15px] font-bold">{valor(g.linhas[0].valorCentavos)}</span>}
               </div>
               <p className="text-[13px] text-apagado">
-                {dataCurta(g.linhas[0].data)} · {g.linhas[0].contaNome} · {g.linhas.length} lançamentos iguais
+                {g.tipo === "igual"
+                  ? `${dataCurta(g.linhas[0].data)} · ${g.linhas[0].contaNome} · ${g.linhas.length} lançamentos iguais`
+                  : `${g.linhas[0].contaNome} · a mesma compra veio do arquivo e do banco, com o valor ou o dia diferente`}
               </p>
               <ul className="mt-3 grid gap-2 min-[760px]:grid-cols-2">
                 {g.linhas.map((l) => (
@@ -74,23 +76,41 @@ export function ConferirDuplicados({ grupos }: { grupos: GrupoDuplicado[] }) {
                     <span className="block truncate font-semibold" title={l.descricaoOriginal}>
                       {l.descricaoOriginal}
                     </span>
+                    {g.tipo === "entre_fontes" && (
+                      <span className="flex justify-between gap-2">
+                        <span>{dataCurta(l.data)}</span>
+                        <span className="valor font-bold">{valor(l.valorCentavos)}</span>
+                      </span>
+                    )}
                     <span className="block text-apagado">
                       {FONTE[l.fonte]} · {l.categoriaNome ?? "sem categoria"}
                       {l.origem === "manual" && l.categoriaNome ? " (sua escolha)" : ""}
                     </span>
-                    {l.id === g.fica && <span className="mt-0.5 block font-semibold">fica se for duplicado</span>}
+                    {g.tipo === "igual" && l.id === g.fica && <span className="mt-0.5 block font-semibold">fica se for duplicado</span>}
+                    {g.tipo === "entre_fontes" && (
+                      <button
+                        type="button"
+                        disabled={salvando !== null}
+                        onClick={() => void decidir(g, "apagar_copias", l.id)}
+                        className="mt-2 inline-flex min-h-11 items-center rounded-campo bg-texto px-3 text-[13px] font-bold text-fundo disabled:opacity-60"
+                      >
+                        É duplicado: ficar com este
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={salvando !== null}
-                  onClick={() => void decidir(g, "apagar_copias")}
-                  className="inline-flex min-h-11 items-center rounded-campo bg-texto px-4 text-[14px] font-bold text-fundo disabled:opacity-60"
-                >
-                  É duplicado: apagar a cópia
-                </button>
+                {g.tipo === "igual" && (
+                  <button
+                    type="button"
+                    disabled={salvando !== null}
+                    onClick={() => void decidir(g, "apagar_copias")}
+                    className="inline-flex min-h-11 items-center rounded-campo bg-texto px-4 text-[14px] font-bold text-fundo disabled:opacity-60"
+                  >
+                    É duplicado: apagar a cópia
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={salvando !== null}
