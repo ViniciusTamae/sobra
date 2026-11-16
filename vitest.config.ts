@@ -13,6 +13,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     exclude: ["tests/int/**", "tests/e2e/**", "node_modules/**"],
     environment: "node",
+    env: { CLOUDFLARE_ACCOUNT_ID: "", CLOUDFLARE_AI_TOKEN: "", PLUGGY_CLIENT_ID: "", PLUGGY_CLIENT_SECRET: "", PLUGGY_ITEM_ID: "", CRON_SECRET: "" },
     coverage: {
       provider: "v8",
       include: ["lib/**/*.ts"],

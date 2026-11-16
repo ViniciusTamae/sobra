@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { urlAdminTeste, urlAppTeste } from "../helpers/supabase-local";
 import { lerExtrato } from "@/lib/parse";
 import { importar, type EntradaImportacao } from "@/lib/importar";
-import { estadoSync, saldosDasContas, sincronizar } from "@/lib/sync";
+import { estadoSync, parcelasDoBanco, saldosDasContas, sincronizar } from "@/lib/sync";
 import { _esquecerChave } from "@/lib/pluggy";
 import { diasAntes, vencimentoDaCompra } from "@/lib/pluggy-mapa";
 import { hojeSP } from "@/lib/format";
@@ -84,7 +84,7 @@ beforeEach(async () => {
   pedidos.length = 0;
   for (const k of Object.keys(desdes)) delete desdes[k];
   _esquecerChave();
-  await admin`truncate transacoes, importacoes, regras, fixos, sincronizacoes restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos, sincronizacoes, compromissos restart identity cascade`;
   // Contas como no seed: só as do Nubank e Dinheiro, sem ligação com o Pluggy
   await admin`delete from contas where nome not in ('Nubank cartão', 'Nubank conta', 'Dinheiro')`;
   await admin`update contas set pluggy_hash = null, historico_completo = false`;
@@ -286,6 +286,28 @@ describe("sincronizar", () => {
     cenario.item = {};
     expect(await sincronizar("cron")).toMatchObject({ inseridas: 0, removidas: 1 });
     expect(await contar()).toBe(doArquivo + 2);
+  });
+
+  it("parcelas futuras ficam guardadas (cifradas) como compromisso das próximas faturas, trocadas a cada sync", async () => {
+    const futura = (dias: number) => `${diasAntes(hojeSP(), -dias)}T03:00:00.000Z`;
+    cenario = {
+      vencimentoAberta: "2026-12-06",
+      cartao: [
+        { id: "f1", description: "Loja Parcelada", amount: 50, date: futura(20) },
+        { id: "f2", description: "Loja Parcelada", amount: 50, date: futura(50) },
+      ],
+    };
+    await sincronizar("cron");
+    const p = await parcelasDoBanco();
+    expect(p.map((x) => x.centavos)).toEqual([5000, 5000]);
+    expect(p.map((x) => x.mes)).toEqual([futura(20), futura(50)].map((d) => vencimentoDaCompra(d.slice(0, 10), 6).slice(0, 7)));
+    const [linha] = await admin`select descricao_cifrada, valor_cifrado from compromissos limit 1`;
+    expect(linha.descricao_cifrada).toMatch(/^v1\./);
+    // Uma foi paga antes / o banco não manda mais: some
+    cenario.cartao = [{ id: "f2", description: "Loja Parcelada", amount: 50, date: futura(50) }];
+    await sincronizar("cron");
+    expect(await parcelasDoBanco()).toHaveLength(1);
+    expect(await contar()).toBe(0); // nenhuma virou gasto
   });
 
   it("parcelas futuras não entram (e as que entraram antes saem no próximo sync)", async () => {

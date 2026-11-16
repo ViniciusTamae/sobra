@@ -2,7 +2,8 @@
 // Nunca usado fora dos testes (o app só fala com ele via PLUGGY_BASE_URL).
 //   Item "item-teste": UPDATED, consentimento válido por 1 ano (POST /__modo {"modo":"expirado"} simula o vencimento).
 //   Nubank: cartão com 2 compras ontem (Netflix 55,90 e Padaria Exemplo 23,50); conta com 1 entrada (1.500,00)
-//   e um Pix de 200,00 para o Itaú (mesmo CPF fictício dos dois lados).
+//   e um Pix de 200,00 para o Itaú (mesmo CPF fictício dos dois lados); Academia Exemplo 99,90 nos 3 meses anteriores;
+//   no cartão, uma parcela futura (Loja Parcelada Exemplo 80,00 daqui a 45 dias).
 //   Itaú (item "item-itau"): conta com o Pix de 200,00 que chegou e uma compra no débito (Mercado Itaú Exemplo 15,00).
 import http from "node:http";
 
@@ -13,6 +14,12 @@ const diaSP = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_P
 // Tudo com a data de hoje: o mês de hoje sempre tem movimento (o bloco "Nas suas contas" do Mês aparece).
 const ontem = () => `${diaSP(new Date())}T00:00:00.000Z`;
 const emDias = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
+/** Dia 5 de k meses atrás (para cobranças que se repetem). */
+const mesesAtras = (k) => {
+  const [a, m] = diaSP(new Date()).split("-").map(Number);
+  const d = new Date(Date.UTC(a, m - 1 - k, 5));
+  return `${d.toISOString().slice(0, 10)}T12:00:00.000Z`;
+};
 
 const EU = { documentNumber: { value: "000.000.000-00" } }; // CPF fictício
 const eu = { payer: EU, receiver: EU };
@@ -42,6 +49,8 @@ function rotas(url) {
         ? [
             { id: "tx-1", description: "Netflix.com", amount: 55.9, date: ontem(), type: "DEBIT", status: "POSTED" },
             { id: "tx-2", description: "Padaria Exemplo", amount: 23.5, date: ontem(), type: "DEBIT", status: "PENDING" },
+            // parcela futura: vai para "Já comprometido com parcelas", não para os gastos
+            { id: "tx-9", description: "Loja Parcelada Exemplo", amount: 80, date: emDias(45), type: "DEBIT", status: "PENDING" },
           ]
         : conta === "itau-teste"
           ? [
@@ -51,6 +60,8 @@ function rotas(url) {
           : [
               { id: "tx-3", description: "Transferência recebida", amount: 1500, date: ontem(), type: "CREDIT", status: "POSTED" },
               { id: "tx-4", description: "Transferência enviada pelo Pix - EU MESMO", amount: -200, date: ontem(), type: "DEBIT", status: "POSTED", paymentData: eu },
+              // cobrança todo mês (3 meses seguidos)
+              ...[1, 2, 3].map((k) => ({ id: `tx-ac${k}`, description: "Pagamento de boleto - ACADEMIA EXEMPLO", amount: -99.9, date: mesesAtras(k), type: "DEBIT", status: "POSTED" })),
             ];
     return { results, next: null };
   }

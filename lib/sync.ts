@@ -1,7 +1,7 @@
 import "server-only";
 import type postgres from "postgres";
 import { db } from "@/lib/db";
-import { cifrarCentavos, decifrarCentavos, hmac } from "@/lib/crypto";
+import { cifrar, cifrarCentavos, decifrarCentavos, hmac } from "@/lib/crypto";
 import type { SaldoConta } from "@/lib/contas";
 import { hojeSP } from "@/lib/format";
 import { chavesDeduplicacao } from "@/lib/parse/hash";
@@ -49,6 +49,8 @@ type Lote = {
   /** O item leu tudo certo: dá para apagar o que o Pluggy apagou. */
   podeRemover: boolean;
   historicoCompleto: boolean;
+  /** Cartão: parcelas com data futura (ainda não são gasto; vão para `compromissos`). */
+  futuras: TransacaoSincronizada[];
   /** Conta corrente: saldo informado pelo banco (centavos) e quando o banco foi lido. */
   saldo: { centavos: number; em: string } | null;
 };
@@ -130,12 +132,14 @@ async function buscar() {
       // Fatura aberta hoje (o mês dela fica "provisório" até fechar)
       const vencimentoAberta = dia ? vencimentoDaCompra(hoje, dia) : null;
       // Parcelas futuras (o Pluggy já manda as que ainda vão ser cobradas) só entram quando chegar a data delas.
-      const transacoes = converterTransacoes(lista, tipo, faturas, dia).filter((t) => t.data <= hoje);
+      const convertidas = converterTransacoes(lista, tipo, faturas, dia);
+      const transacoes = convertidas.filter((t) => t.data <= hoje);
+      const futuras = tipo === "cartao" ? convertidas.filter((t) => t.data > hoje && t.valorCentavos < 0 && !t.ignorarNoTotal) : [];
       const saldo =
         tipo === "conta" && typeof conta.balance === "number" && Number.isFinite(conta.balance)
           ? { centavos: centavosDe(conta.balance), em: item.lastUpdatedAt ?? new Date().toISOString() }
           : null;
-      lotes.push({ contaId: doApp.id, tipo, transacoes, vencimentoAberta, desde, podeRemover: itemLeuTudo(item), historicoCompleto, saldo });
+      lotes.push({ contaId: doApp.id, tipo, transacoes, vencimentoAberta, desde, podeRemover: itemLeuTudo(item), historicoCompleto, saldo, futuras });
     }
   }
   return { lotes, reconectar, atualizado, consentimento };
@@ -171,6 +175,15 @@ async function gravar(sql: postgres.Sql, lotes: Lote[]) {
       if (r.inseridas === 0) await sql`delete from importacoes where id = ${r.importacaoId}`; // nada novo: não polui a lista
       else importacoes.push(r.importacaoId);
       inseridas += r.inseridas;
+    }
+    if (lote.tipo === "cartao" && lote.podeRemover) {
+      // Parcelas futuras: troca tudo da conta pelo que o banco informa agora
+      await sql`delete from compromissos where conta_id = ${lote.contaId}`;
+      for (const f of lote.futuras) {
+        await sql`
+          insert into compromissos (conta_id, data, mes_referencia, descricao_cifrada, valor_cifrado)
+          values (${lote.contaId}, ${f.data}, ${f.mesReferencia}, ${cifrar(f.descricaoOriginal, "compromissos.descricao")}, ${cifrarCentavos(f.valorCentavos, "compromissos.valor")})`;
+      }
     }
     if (lote.podeRemover) {
       const hashes = chavesDeduplicacao(lote.transacoes, lote.contaId).map((k) => hmac(k, "transacoes.hash"));
@@ -275,4 +288,10 @@ export async function saldosDasContas(): Promise<SaldoConta[]> {
     saldoCentavos: c.saldo_cifrado ? decifrarCentavos(c.saldo_cifrado, "contas.saldo") : null,
     saldoEm: c.saldo_em?.toISOString() ?? null,
   }));
+}
+
+/** Parcelas futuras que o banco informou (para "Próximos meses"), positivas. */
+export async function parcelasDoBanco(): Promise<{ mes: string; centavos: number }[]> {
+  const r = await db()<{ mes_referencia: string; valor_cifrado: string }[]>`select mes_referencia, valor_cifrado from compromissos`;
+  return r.map((c) => ({ mes: c.mes_referencia, centavos: -decifrarCentavos(c.valor_cifrado, "compromissos.valor") }));
 }

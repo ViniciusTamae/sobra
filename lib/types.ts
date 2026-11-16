@@ -96,6 +96,42 @@ export type Database = {
         };
         Relationships: [];
       };
+      compromissos: {
+        Row: {
+          conta_id: number;
+          data: string;
+          descricao_cifrada: string;
+          id: number;
+          mes_referencia: string;
+          valor_cifrado: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          conta_id: number;
+          data: string;
+          descricao_cifrada: string;
+          id?: number;
+          mes_referencia: string;
+          valor_cifrado: string;
+        };
+        Update: {
+          conta_id?: number;
+          data?: string;
+          descricao_cifrada?: string;
+          id?: number;
+          mes_referencia?: string;
+          valor_cifrado?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "compromissos_conta_id_fkey";
+            columns: ["conta_id"];
+            isOneToOne: false;
+            referencedRelation: "contas";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       configuracoes: {
         Row: {
           chave: string;

@@ -9,6 +9,8 @@ import { ReservaBloco } from "@/components/mes/ReservaBloco";
 import { SobraPorMes } from "@/components/mes/SobraPorMes";
 import { DicaDoMes } from "@/components/mes/DicaDoMes";
 import { NasContas } from "@/components/mes/NasContas";
+import { ProximosMeses } from "@/components/mes/ProximosMeses";
+import { lerPlanejamento } from "@/lib/planejamento-tela";
 import { gastosDaContaPorBanco, linhasDasContas } from "@/lib/contas";
 import { saldosDasContas } from "@/lib/sync";
 import { listarTransacoes } from "@/lib/transacoes";
@@ -39,9 +41,15 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
   const meses = await mesesComDados();
   const pedido = filtroTransacoes.shape.mes.safeParse(sp.mes);
   const mes = pedido.success ? pedido.data : hojeSP().slice(0, 7); // sempre abre no mês de hoje (São Paulo)
-  const [r, saldos, doMes] = await Promise.all([resumoParaTela(mes), saldosDasContas(), listarTransacoes({ mes })]);
-  const contas = linhasDasContas(saldos, gastosDaContaPorBanco(doMes, mes));
   const hoje = hojeSP();
+  const ehMesDeHoje = mes === hoje.slice(0, 7);
+  const [r, saldos, doMes, plano] = await Promise.all([
+    resumoParaTela(mes),
+    saldosDasContas(),
+    listarTransacoes({ mes }),
+    ehMesDeHoje ? lerPlanejamento(hoje) : Promise.resolve(null),
+  ]);
+  const contas = linhasDasContas(saldos, gastosDaContaPorBanco(doMes, mes));
   const { entrouCentavos, saiuCentavos, sobrouCentavos } = r.totais;
   const faltou = sobrouCentavos < 0;
 
@@ -108,7 +116,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
         {/* Coluna direita (2/5): reserva e dica (Parte 4) */}
         <div className="min-w-0 flex-[2_1_300px] border-t border-linha pt-8 min-[760px]:border-0 min-[760px]:pt-0">
           <ReservaBloco reserva={r.reserva} mesesReserva={r.mesesReserva} baseData={r.reservaBaseData} movimento={r.movimentoReservaCentavos} />
-          <NasContas linhas={contas.linhas} totalCentavos={contas.totalCentavos} mostrarSaldo={mes === hoje.slice(0, 7)} mes={mes} hoje={hoje} />
+          <NasContas linhas={contas.linhas} totalCentavos={contas.totalCentavos} mostrarSaldo={ehMesDeHoje} mes={mes} hoje={hoje} />
           <DicaDoMes key={mes} mes={mes} />
         </div>
       </div>
@@ -139,6 +147,8 @@ async function Conteudo({ searchParams }: { searchParams: Promise<{ mes?: string
           )}
         </div>
       </div>
+
+      {plano && <ProximosMeses p={plano} hoje={hoje} />}
     </>
   );
 }

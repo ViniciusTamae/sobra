@@ -14,6 +14,8 @@ export default defineConfig({
     globalSetup: ["tests/int/global-setup.ts"],
     environment: "node",
     testTimeout: 20_000,
+    // Nunca IA nem Pluggy de verdade, mesmo com o .env.local carregado no terminal: cada teste liga o que precisa (simulado).
+    env: { CLOUDFLARE_ACCOUNT_ID: "", CLOUDFLARE_AI_TOKEN: "", PLUGGY_CLIENT_ID: "", PLUGGY_CLIENT_SECRET: "", PLUGGY_ITEM_ID: "", CRON_SECRET: "" },
     fileParallelism: false,
   },
 });

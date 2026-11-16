@@ -22,7 +22,7 @@ async function comBanco<T>(f: (admin: postgres.Sql) => Promise<T>): Promise<T> {
 
 async function limpar() {
   await comBanco(async (a) => {
-    await a`truncate transacoes, importacoes, regras, fixos, analises, sincronizacoes restart identity cascade`;
+    await a`truncate transacoes, importacoes, regras, fixos, analises, sincronizacoes, compromissos restart identity cascade`;
     // Contas como no seed (as do Itaú nascem no sync)
     await a`delete from contas where nome not in ('Nubank cartão', 'Nubank conta', 'Dinheiro')`;
     await a`update contas set pluggy_hash = null, historico_completo = false`;
@@ -49,8 +49,8 @@ test("Ajustes pelo menu → Sincronizar agora: os lançamentos entram uma vez s�
   await expect(painel.getByText("Ainda não sincronizou. Roda sozinha todo dia às 6h.")).toBeVisible();
 
   await painel.getByRole("button", { name: "Sincronizar agora" }).click();
-  await expect(painel.getByText("Pronto: 6 lançamentos novos.")).toBeVisible();
-  await expect(painel.getByTestId("sync-linha")).toHaveText(/^Última: hoje às \d\d:\d\d · 6 lançamentos novos$/);
+  await expect(painel.getByText("Pronto: 9 lançamentos novos.")).toBeVisible();
+  await expect(painel.getByTestId("sync-linha")).toHaveText(/^Última: hoje às \d\d:\d\d · 9 lançamentos novos$/);
   await expect(painel.getByTestId("sync-bancos")).toHaveText("Bancos: Itaú (conta) · Nubank (conta e cartão)");
 
   // De novo: nada duplica
@@ -59,7 +59,7 @@ test("Ajustes pelo menu → Sincronizar agora: os lançamentos entram uma vez s�
   const linhas = await comBanco((a) => a<{ n: number; mes: string }[]>`
     select count(*)::int as n, max(mes_referencia) as mes from transacoes t join contas c on c.id = t.conta_id where c.tipo = 'cartao'`);
   expect(linhas[0].n).toBe(2);
-  expect(await comBanco(async (a) => (await a`select count(*)::int as n from transacoes`)[0].n)).toBe(6);
+  expect(await comBanco(async (a) => (await a`select count(*)::int as n from transacoes`)[0].n)).toBe(9);
 
   // A compra do cartão conta no mês da fatura aberta
   await page.goto(`/gastos?mes=${linhas[0].mes}`);
@@ -85,7 +85,7 @@ test("/api/sync: o cron só passa com o CRON_SECRET; o botão exige sessão", as
   expect((await request.post("/api/sync")).status()).toBe(401);
   const ok = await request.get("/api/sync", { headers: { Authorization: `Bearer ${CRON_SECRET_TESTE}` } });
   expect(ok.status()).toBe(200);
-  expect(await ok.json()).toMatchObject({ situacao: "ok", inseridas: 6 });
+  expect(await ok.json()).toMatchObject({ situacao: "ok", inseridas: 9 });
   const [{ origem }] = await comBanco((a) => a<{ origem: string }[]>`select origem from sincronizacoes order by id desc limit 1`);
   expect(origem).toBe("cron");
 });
@@ -94,7 +94,7 @@ test("Itaú e Nubank em Gastos: filtro por banco, e o Pix entre as suas contas n
   await entrar(page, EMAIL_TESTE);
   await page.goto("/ajustes");
   await page.getByRole("region", { name: "SINCRONIZAÇÃO AUTOMÁTICA" }).getByRole("button", { name: "Sincronizar agora" }).click();
-  await expect(page.getByText("Pronto: 6 lançamentos novos.")).toBeVisible();
+  await expect(page.getByText("Pronto: 9 lançamentos novos.")).toBeVisible();
   const [{ mes }] = await comBanco((a) => a<{ mes: string }[]>`select max(t.mes_referencia) as mes from transacoes t join contas c on c.id = t.conta_id where c.tipo = 'conta'`);
 
   // Gastos: a compra do Itaú aparece com o banco; o Pix de 200 para o Itaú não é gasto
@@ -132,7 +132,7 @@ test("Mês: 'Nas suas contas' mostra o saldo do Nubank e do Itaú e o que saiu n
   await entrar(page, EMAIL_TESTE);
   await page.goto("/ajustes");
   await page.getByRole("region", { name: "SINCRONIZAÇÃO AUTOMÁTICA" }).getByRole("button", { name: "Sincronizar agora" }).click();
-  await expect(page.getByText("Pronto: 6 lançamentos novos.")).toBeVisible();
+  await expect(page.getByText("Pronto: 9 lançamentos novos.")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mês" }).click();
   const bloco = page.getByRole("region", { name: "Nas suas contas" });
@@ -153,4 +153,25 @@ test("Mês sem nada sincronizado: o bloco não aparece", async ({ page }) => {
   await entrar(page, EMAIL_TESTE);
   await page.goto("/");
   await expect(page.getByRole("region", { name: "Nas suas contas" })).toHaveCount(0);
+});
+
+test("Mês → Próximos meses: saldo projetado, parcelas já comprometidas e cobranças de todo mês", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  await page.goto("/ajustes");
+  await page.getByRole("region", { name: "SINCRONIZAÇÃO AUTOMÁTICA" }).getByRole("button", { name: "Sincronizar agora" }).click();
+  await expect(page.getByText("Pronto: 9 lançamentos novos.")).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: "Mês" }).click();
+  const proximos = page.getByRole("region", { name: "Próximos meses" });
+  await expect(proximos).toBeVisible();
+  await expect(proximos.getByRole("region", { name: /Deve sobrar nas contas no dia \d+/ })).toBeVisible();
+  await expect(proximos.getByText("Nas contas hoje")).toBeVisible();
+
+  const parcelas = proximos.getByRole("region", { name: "Já comprometido com parcelas" });
+  await expect(parcelas.getByText("R$ 80")).toBeVisible();
+  await expect(parcelas.getByText("Parcelas que o banco já informou.")).toBeVisible();
+
+  const cobrancas = proximos.getByRole("region", { name: "Cobranças todo mês" });
+  await expect(cobrancas.getByText("ACADEMIA EXEMPLO")).toBeVisible();
+  await expect(cobrancas.getByTestId("recorrentes-total")).toHaveText("R$ 100/mês");
 });
