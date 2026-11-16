@@ -256,20 +256,20 @@ test("Editar meta: escrever o valor vale na Reserva e no Mês; 'cálculo automá
   };
   let d = await abrir();
   await expect(d).toContainText("R$ 16.508"); // automático: 6 × 2.751,36
-  await d.getByLabel("Quanto quer ter guardado?").fill("22.700");
+  await d.getByLabel("Quanto quer ter guardado?").fill("18.000");
   await d.getByRole("button", { name: "Salvar meta" }).click();
   await expect(d).toContainText("Valor escolhido por você");
-  await expect(d.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("R$ 22.700");
+  await expect(d.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("R$ 18.000");
   await d.getByRole("button", { name: "Fechar" }).click();
-  await expect(main(page).getByRole("region", { name: "Guardado" })).toContainText("de R$ 22.700");
-  expect((await (await page.request.get("/api/configuracoes")).json()).metaReservaCentavos).toBe(2270000);
+  await expect(main(page).getByRole("region", { name: "Guardado" })).toContainText("de R$ 18.000");
+  expect((await (await page.request.get("/api/configuracoes")).json()).metaReservaCentavos).toBe(1800000);
 
   await page.goto("/?mes=2026-10");
-  await expect(main(page).getByRole("link", { name: "Ver reserva de emergência" })).toContainText("de R$ 22.700");
+  await expect(main(page).getByRole("link", { name: "Ver reserva de emergência" })).toContainText("de R$ 18.000");
 
   await page.goto("/reserva");
   d = await abrir();
-  await expect(d.getByLabel("Quanto quer ter guardado?")).toHaveValue("22.700,00");
+  await expect(d.getByLabel("Quanto quer ter guardado?")).toHaveValue("18.000,00");
   await d.getByRole("button", { name: /^Usar o cálculo automático/ }).click();
   await expect(d.getByRole("region", { name: "Meta da reserva de emergência" })).toContainText("R$ 16.508");
   await expect(d).toContainText("6 meses × custo fixo");

@@ -94,9 +94,9 @@ describe("configurações (reserva)", () => {
   });
 
   it("grava cifrado e lê de volta", async () => {
-    expect(await alterarConfiguracoes({ reservaAtualCentavos: 1158555 })).toMatchObject({ mesesReserva: 6, reservaAtualCentavos: 1158555, reservaBaseCentavos: 1158555 });
+    expect(await alterarConfiguracoes({ reservaAtualCentavos: 1234567 })).toMatchObject({ mesesReserva: 6, reservaAtualCentavos: 1234567, reservaBaseCentavos: 1234567 });
     const bruto = JSON.stringify(await admin`select * from configuracoes`);
-    expect(bruto).not.toContain("1158555");
+    expect(bruto).not.toContain("1234567");
     expect(bruto).toMatch(/"valor_cifrado":"v1\./);
   });
 

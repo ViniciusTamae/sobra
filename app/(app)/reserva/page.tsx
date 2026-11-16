@@ -3,6 +3,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { lerReserva } from "@/lib/reserva-tela";
+import { iaLigada } from "@/lib/ai";
+import { ComoGuardarMais } from "@/components/reserva/ComoGuardarMais";
 import { AddContributionSheet } from "@/components/reserva/AddContributionSheet";
 import { EditarMeta } from "@/components/reserva/EditarMeta";
 import { MonthsCovered } from "@/components/reserva/MonthsCovered";
@@ -61,6 +63,10 @@ async function Conteudo() {
         </div>
         <ProjectionChart />
       </SimuladorProvider>
+
+      <div className="mt-8 max-w-[760px]">
+        <ComoGuardarMais iaLigada={iaLigada()} />
+      </div>
 
       {/* Celular: espaço para o botão fixo acima da barra de baixo */}
       <div className="h-20 min-[760px]:hidden" aria-hidden="true" />

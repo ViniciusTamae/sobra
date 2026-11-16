@@ -9,6 +9,8 @@ import { categorizarComIA } from "@/lib/categorize";
 import { dicaDoMes } from "@/lib/analise";
 import { listarTransacoes } from "@/lib/transacoes";
 import { db } from "@/lib/db";
+import { conversarSobreReserva } from "@/lib/conselho-reserva-db";
+import { alterarConfiguracoes } from "@/lib/configuracoes";
 
 const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
 
@@ -136,5 +138,45 @@ describe("dica do mês", () => {
     expect(f).toHaveBeenCalledTimes(1);
     await dicaDoMes("2026-10", true); // pediu para refazer
     expect(f).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Como guardar mais (reserva)", () => {
+  beforeEach(async () => {
+    await admin`delete from configuracoes where chave = 'meta_reserva_centavos'`;
+  });
+  afterAll(async () => {
+    await admin`delete from configuracoes where chave = 'meta_reserva_centavos'`;
+  });
+
+  it("sem meta: o app responde sozinho (nem chama a IA)", async () => {
+    const { f } = iaSimulada(() => ({ resposta: "não deveria ser chamada" }));
+    expect(await conversarSobreReserva({ historico: [] })).toMatchObject({ fonte: "app", texto: expect.stringMatching(/Defina a meta/) });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("com meta: a IA recebe só o resumo do app; resposta sem número inventado passa", async () => {
+    await importar(entrada("nubank-conta-exemplo.csv"));
+    await alterarConfiguracoes({ metaReservaCentavos: 1500000 });
+    const { recebidos } = iaSimulada(() => ({ resposta: "Comece pelos gastos variáveis que mais pesam e guarde a diferença." }));
+    const r = await conversarSobreReserva({ pergunta: "onde corto?", historico: [{ papel: "voce", texto: "oi" }] });
+    expect(r).toEqual({ fonte: "ia", texto: "Comece pelos gastos variáveis que mais pesam e guarde a diferença." });
+    expect(recebidos[0]).toContain('"meta":15000');
+    // Pix para pessoas nunca vai com nome (M SILVA, IMOBILIARIA EXEMPLO são Pix na fixture)
+    expect(recebidos.join(" ")).not.toMatch(/M SILVA|IMOBILIARIA/);
+  });
+
+  it("número inventado pela IA: o app responde no lugar", async () => {
+    await alterarConfiguracoes({ metaReservaCentavos: 1500000 });
+    iaSimulada(() => ({ resposta: "Corte R$ 987.654,32 por mês e a meta chega amanhã." }));
+    const r = await conversarSobreReserva({ historico: [] });
+    expect(r.fonte).toBe("app");
+    expect(r.texto).not.toContain("987");
+  });
+
+  it("IA fora do ar: o app responde no lugar", async () => {
+    await alterarConfiguracoes({ metaReservaCentavos: 1500000 });
+    iaSimulada(() => ({}), 500);
+    expect((await conversarSobreReserva({ historico: [] })).fonte).toBe("app");
   });
 });

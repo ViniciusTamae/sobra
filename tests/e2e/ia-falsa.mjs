@@ -3,6 +3,7 @@
 //   Categorização: "LOJA DO ZE" → Lazer 55% (palpite); "PASSAGENS EXEMPLO" → Lazer 90%; "NETFLIX" → Assinaturas 95%.
 //   Dica do mês: um texto sem números (passa na checagem de números inventados).
 //   Sugestão de orçamentos: um motivo sem números por categoria.
+//   Reserva ("Como guardar mais"): uma dica sem números; se a pergunta tiver "invente", um número inventado.
 import http from "node:http";
 
 const PORTA = Number(process.env.PORTA_IA_FALSA ?? 3199);
@@ -33,6 +34,12 @@ http
           if (/NETFLIX/.test(m[2])) itens.push({ i: Number(m[1]), categoria: "Assinaturas", confianca: 0.95, alternativas: ["Lazer"] });
         }
         resposta = { itens };
+      } else if (/reserva de emergência mais rápido/i.test(sistema)) {
+        // "Como guardar mais": sem números (passa na conferência); "invente" na pergunta → número inventado
+        const ultima = msgs.filter((m) => m.role === "user").at(-1)?.content ?? "";
+        resposta = /invente/i.test(ultima)
+          ? { resposta: "Corte R$ 987.654,32 por mês e a meta chega amanhã." }
+          : { resposta: "Dica de teste da IA: comece pelos gastos variáveis que mais pesam e guarde a diferença todo mês." };
       } else if (/sugestões de orçamento/i.test(sistema)) {
         const cats = JSON.parse(usuario).categorias ?? [];
         resposta = { motivos: cats.map((c) => ({ categoria: c.categoria, motivo: `Motivo de teste da IA para ${c.categoria}, sem números.` })) };

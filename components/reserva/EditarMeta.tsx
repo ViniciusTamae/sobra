@@ -65,7 +65,7 @@ export function EditarMeta({
 
   function salvarMeta(form: FormData) {
     const c = lerValor(String(form.get("meta") ?? ""));
-    if (c === null || c < 100) return setErro("Escreva a meta em reais. Ex.: 22.700");
+    if (c === null || c < 100) return setErro("Escreva a meta em reais. Ex.: 18.000");
     const antes = digitadaLocal;
     setDigitadaLocal(c);
     setTexto(valor(c));
@@ -123,7 +123,7 @@ export function EditarMeta({
                     autoComplete="off"
                     value={texto}
                     onChange={(e) => setTexto(e.target.value)}
-                    placeholder={calculada > 0 ? valor(calculada) : "Ex.: 22.700"}
+                    placeholder={calculada > 0 ? valor(calculada) : "Ex.: 18.000"}
                     className="valor min-w-0 flex-1 bg-transparent px-2 text-[17px] font-bold outline-none placeholder:font-normal placeholder:text-apagado"
                   />
                 </div>
