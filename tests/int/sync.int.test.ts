@@ -133,12 +133,12 @@ describe("vários bancos", () => {
     ]);
   });
 
-  it("conta corrente busca o histórico inteiro na 1ª vez; depois, só 30 dias (o cartão sempre 30)", async () => {
+  it("cada conta (corrente e cartão) busca o histórico inteiro na 1ª vez; depois, só 30 dias", async () => {
     await sincronizar("cron");
     await sincronizar("cron");
     expect(desdes.b1).toEqual([diasAntes(hojeSP(), 365), diasAntes(hojeSP(), 30)]);
     expect(desdes.b2).toEqual([diasAntes(hojeSP(), 365), diasAntes(hojeSP(), 30)]);
-    expect(desdes.c1).toEqual([diasAntes(hojeSP(), 30), diasAntes(hojeSP(), 30)]);
+    expect(desdes.c1).toEqual([diasAntes(hojeSP(), 365), diasAntes(hojeSP(), 30)]);
   });
 
   it("Pix do Nubank para o Itaú (mesmo CPF): nem gasto nem entrada; o resto conta normal", async () => {

@@ -37,6 +37,7 @@ dores de uso que apareceram depois das Partes 1–6. Cada item sai daqui quando 
 ## 4. Outros pendentes
 
 - Deploy na Vercel + Supabase na nuvem (docs/DEPLOY.md): destrava o cron diário da sincronização.
-- Completar o cartão antes de set/2026 (faturas antigas por CSV ou pelo Pluggy).
+- ~~Completar o cartão antes de set/2026~~: entregue em 16/11/2026 (o cartão também busca o histórico inteiro
+  na 1ª sincronização; 590 compras de dez/2025 a out/2026). Conferir os possíveis duplicados em Gastos.
 - Avisos no celular (PWA): autorização do banco vencendo, gastos para revisar, duplicados.
 - Trocar o Client Secret do Pluggy e o token da Cloudflare (passaram pelo chat).

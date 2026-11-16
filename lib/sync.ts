@@ -15,8 +15,8 @@ import { ErroPluggy, idsDosItens, lerContas, lerFaturas, lerItem, lerTransacoes,
  * Sincronização (Parte 6): Meu Pluggy → o mesmo pipeline do import (lib/importar.ts).
  *
  * - Um item do Meu Pluggy por banco (PLUGGY_ITEM_ID, separados por vírgula); cada conta do Pluggy vira
- *   uma conta do app ("Itaú conta"), ligada pelo HMAC do id. Lê os últimos JANELA_DIAS dias; a conta
- *   corrente, na 1ª vez, o histórico inteiro (HISTORICO_DIAS).
+ *   uma conta do app ("Itaú conta"), ligada pelo HMAC do id. Lê os últimos JANELA_DIAS dias; cada conta
+ *   (corrente e cartão), na 1ª vez, o histórico inteiro (HISTORICO_DIAS).
  * - Pix/TED entre contas suas (mesmo CPF dos dois lados) fica fora dos totais (entre_contas).
  * - Não duplica: id do Pluggy (hash) + casamento com o que veio por arquivo (mesmo valor, data a até 1 dia).
  * - Compra pendente que o Pluggy apagou (ele recria com outro id quando muda valor/data) sai daqui também,
@@ -128,7 +128,8 @@ async function buscar() {
       const tipo = tipoDaConta(conta);
       if (!tipo) continue;
       const doApp = await contaDoApp(conta.id, banco, tipo);
-      const historicoCompleto = tipo === "conta" && !doApp.historicoCompleto;
+      // 1ª vez de cada conta (corrente e cartão): o histórico inteiro; depois, 30 dias.
+      const historicoCompleto = !doApp.historicoCompleto;
       const desde = diasAntes(hoje, historicoCompleto ? HISTORICO_DIAS : JANELA_DIAS);
       const [lista, faturas] = await Promise.all([lerTransacoes(conta.id, desde), tipo === "cartao" ? lerFaturas(conta.id) : Promise.resolve([])]);
       const dia = tipo === "cartao" ? diaDoVencimento(conta.creditData?.balanceDueDate, faturas) : null;
