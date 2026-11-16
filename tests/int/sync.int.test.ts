@@ -94,7 +94,9 @@ beforeEach(async () => {
 
 afterAll(async () => {
   vi.unstubAllGlobals();
-  await admin`truncate transacoes, importacoes, regras, fixos, sincronizacoes restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos, sincronizacoes, compromissos, duplicados_ignorados, transacoes_apagadas restart identity cascade`;
+  // Saldos cifrados com a chave deste arquivo não podem sobrar para os outros
+  await admin`update contas set saldo_cifrado = null, saldo_em = null, dia_vencimento = null`;
   await admin.end();
   await db().end();
   globalThis.__sobraDb = undefined;

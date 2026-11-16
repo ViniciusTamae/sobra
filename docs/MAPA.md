@@ -34,10 +34,17 @@ dores de uso que apareceram depois das Partes 1–6. Cada item sai daqui quando 
   correções (anonimizados, só estabelecimentos), treinar um LoRA no Workers AI e comparar com o passo 1 na
   mesma métrica. Custo e manutenção maiores: só vale com algumas centenas de correções e ganho medido.
 
-## 4. Outros pendentes
+## 4. LeticiaIA (entregue em 16/11/2026)
+
+- Assistente no canto da tela (todas as telas), com as perguntas prontas, pergunta livre, guia de como o app
+  funciona e aviso no canto só quando há algo relevante. "Como guardar mais" saiu da Reserva e virou pergunta dela.
+- **Próximo:** usar e ver quais perguntas aparecem que o guia não cobre (ela diz "ainda não sei"); acrescentar ao guia.
+
+## 5. Outros pendentes
 
 - Deploy na Vercel + Supabase na nuvem (docs/DEPLOY.md): destrava o cron diário da sincronização.
 - ~~Completar o cartão antes de set/2026~~: entregue em 16/11/2026 (o cartão também busca o histórico inteiro
   na 1ª sincronização; 590 compras de dez/2025 a out/2026). Conferir os possíveis duplicados em Gastos.
-- Avisos no celular (PWA): autorização do banco vencendo, gastos para revisar, duplicados.
+- Avisos no celular (PWA): autorização do banco vencendo, gastos para revisar, duplicados (o aviso da LeticiaIA
+  já mostra duplicados e o resto dentro do app; falta a notificação do celular com o app fechado).
 - Trocar o Client Secret do Pluggy e o token da Cloudflare (passaram pelo chat).

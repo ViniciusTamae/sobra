@@ -50,7 +50,13 @@ export async function pedirCodigo(page: Page, email: string) {
 }
 
 /** Faz login pelo código e termina na tela inicial. */
-export async function entrar(page: Page, email: string) {
+/**
+ * Entra com o código. O aviso da LeticiaIA no canto fica desligado (`avisoLeticia: false`, o padrão): ele aparece
+ * sempre que há duplicado ou gasto fora do normal e cobriria a tela dos testes das outras partes do app.
+ * tests/e2e/leticia.spec.ts liga e testa o aviso.
+ */
+export async function entrar(page: Page, email: string, { avisoLeticia = false }: { avisoLeticia?: boolean } = {}) {
+  if (!avisoLeticia) await page.addInitScript(() => localStorage.setItem("sobra.leticia.sem-aviso", "1"));
   const { codigo } = await pedirCodigo(page, email);
   await page.getByLabel("Código").fill(codigo);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();

@@ -3,8 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { lerReserva } from "@/lib/reserva-tela";
-import { iaLigada } from "@/lib/ai";
-import { ComoGuardarMais } from "@/components/reserva/ComoGuardarMais";
+import { PerguntarLeticia } from "@/components/reserva/PerguntarLeticia";
 import { AddContributionSheet } from "@/components/reserva/AddContributionSheet";
 import { EditarMeta } from "@/components/reserva/EditarMeta";
 import { MonthsCovered } from "@/components/reserva/MonthsCovered";
@@ -65,7 +64,7 @@ async function Conteudo() {
       </SimuladorProvider>
 
       <div className="mt-8 max-w-[760px]">
-        <ComoGuardarMais iaLigada={iaLigada()} />
+        <PerguntarLeticia />
       </div>
 
       {/* Celular: espaço para o botão fixo acima da barra de baixo */}

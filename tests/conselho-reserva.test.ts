@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calcularCortes, conferirResposta, conselhoDoApp, montarContextoReserva, montarPedidoConselho, type BaseReserva } from "@/lib/conselho-reserva";
+import { calcularCortes, conselhoDoApp, montarContextoReserva, type BaseReserva } from "@/lib/conselho-reserva";
 
 const base: BaseReserva = { guardadoCentavos: 300000, metaCentavos: 1500000, faltaCentavos: 1200000, ritmoMensalCentavos: 100000, mesHoje: "2026-11" };
 const cats = [
@@ -22,7 +22,7 @@ describe("calcularCortes", () => {
   });
 });
 
-describe("contexto e conferência", () => {
+describe("contexto", () => {
   it("o contexto tem só números do app e nunca o nome de quem recebe Pix", () => {
     const ctx = montarContextoReserva(base, cats, [
       { descricaoOriginal: "Pix para Fulana de Tal", centavos: 80000 },
@@ -34,22 +34,6 @@ describe("contexto e conferência", () => {
       { descricao: "NETFLIX.COM", por_mes: 44.9 },
     ]);
     expect(ctx).toMatchObject({ guardado: 3000, meta: 15000, falta: 12000, guarda_por_mes_hoje: 1000, meta_chega_em: "nov/2027", meses_ate_a_meta: 12, anos: [2027] });
-  });
-  it("conferirResposta: aceita números do contexto (inclusive o ano das datas); recusa número inventado", () => {
-    const ctx = montarContextoReserva(base, cats, []);
-    expect(conferirResposta({ resposta: "Cortando R$ 100,00 de Delivery por mês, a meta chega em out/2027." }, ctx)).toMatch(/^Cortando/);
-    expect(conferirResposta({ resposta: "Corte R$ 987,00 de Delivery e a meta chega em out/2027." }, ctx)).toBeNull();
-    expect(conferirResposta({ resposta: "curto" }, ctx)).toBeNull();
-    expect(conferirResposta({ outra: "coisa" }, ctx)).toBeNull();
-  });
-  it("o pedido leva o contexto, até 6 mensagens anteriores e a pergunta por último", () => {
-    const ctx = montarContextoReserva(base, cats, []);
-    const historico = Array.from({ length: 8 }, (_, i) => ({ papel: (i % 2 ? "ia" : "voce") as "ia" | "voce", texto: `m${i}` }));
-    const msgs = montarPedidoConselho(ctx, historico, "onde corto?");
-    expect(msgs[0].role).toBe("system");
-    expect(msgs[1].content).toContain('"meta":15000');
-    expect(msgs.slice(2, -1).map((m) => m.content)).toEqual(["m2", "m3", "m4", "m5", "m6", "m7"]);
-    expect(msgs.at(-1)).toEqual({ role: "user", content: "onde corto?" });
   });
 });
 

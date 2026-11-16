@@ -1,12 +1,9 @@
 /**
- * "Como guardar mais" (tela Reserva): conversa com a IA sobre onde cortar para chegar antes na meta.
- * Funções puras (tests/conselho-reserva.test.ts). Regras do app:
- * - a IA só recebe este contexto (números já calculados aqui, rótulos sem dado pessoal: Pix para pessoas
- *   vira "Pix/transferência para pessoa");
- * - todo número que a IA escrever precisa estar no contexto (lib/dica.ts numerosConferem); senão, a resposta
- *   é trocada pela do próprio app (conselhoDoApp), feita só com estes números.
+ * "Como guardar mais" (pergunta da LeticiaIA, lib/leticia.ts): onde cortar para a reserva chegar antes na meta.
+ * Funções puras (tests/conselho-reserva.test.ts). A IA só recebe o contexto daqui (números já calculados,
+ * rótulos sem dado pessoal: Pix para pessoas vira "Pix/transferência para pessoa"); conselhoDoApp é a
+ * resposta do próprio app, feita só com estes números.
  */
-import { numerosConferem } from "@/lib/dica";
 import { reais } from "@/lib/format";
 import { rotuloParaIA } from "@/lib/privacidade";
 import { projetar } from "@/lib/reserva";
@@ -72,43 +69,6 @@ export function montarContextoReserva(base: BaseReserva, categorias: CategoriaMe
     // anos que aparecem nas datas acima ("jul/2027"): a checagem de números precisa conhecê-los
     anos: [...new Set(datas.map((d) => Number(d.slice(-4))))],
   };
-}
-
-export type Mensagem = { papel: "voce" | "ia"; texto: string };
-
-export const SCHEMA_CONSELHO = {
-  type: "object",
-  properties: { resposta: { type: "string" } },
-  required: ["resposta"],
-} as const;
-
-export const PERGUNTA_PADRAO = "Onde eu posso economizar para chegar antes na meta da reserva de emergência?";
-
-export function montarPedidoConselho(contexto: ContextoReserva, historico: Mensagem[], pergunta: string) {
-  return [
-    {
-      role: "system" as const,
-      content:
-        "Você ajuda uma pessoa no Brasil a montar a reserva de emergência mais rápido. Português do Brasil, tom direto e gentil, " +
-        "até 120 palavras, no campo \"resposta\". Aponte 1 a 3 gastos para cortar e diga quanto antes a meta chegaria, " +
-        "usando \"cortes_possiveis\" (cortando_por_mes e meta_chegaria_em) e \"cobrancas_todo_mes\". " +
-        "Use SOMENTE números que estão no JSON (valores como R$ 1.234,56; datas como jul/2027). Não faça contas novas nem invente valores. " +
-        "Se \"guarda_por_mes_hoje\" for 0 ou negativo, diga que hoje não está sobrando para guardar e que qualquer corte ajuda. " +
-        "Não fale de investimentos específicos nem dê recomendação de produto financeiro. Responda só com JSON.",
-    },
-    { role: "user" as const, content: `Meus números (calculados pelo app):\n${JSON.stringify(contexto)}` },
-    ...historico.slice(-6).map((m) => ({ role: m.papel === "voce" ? ("user" as const) : ("assistant" as const), content: m.texto })),
-    { role: "user" as const, content: pergunta },
-  ];
-}
-
-/** A resposta da IA, se for texto razoável e só citar números do contexto; senão null. */
-export function conferirResposta(bruto: unknown, contexto: ContextoReserva): string | null {
-  const r = (bruto as { resposta?: unknown })?.resposta;
-  if (typeof r !== "string") return null;
-  const t = r.trim();
-  if (t.length < 10 || t.length > 1200) return null;
-  return numerosConferem(t, contexto) ? t : null;
 }
 
 /** Conselho feito pelo próprio app (IA desligada, falhou ou inventou número). */

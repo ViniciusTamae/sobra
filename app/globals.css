@@ -212,6 +212,10 @@ label:has(> input[type="checkbox"], > input[type="radio"]) {
 }
 button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
 
+/* Aviso da LeticiaIA no canto: entra subindo um pouco (some com prefers-reduced-motion, regra geral abaixo). */
+.leticia-aviso { transition: opacity 0.25s ease-out, transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@starting-style { .leticia-aviso { opacity: 0; transform: translateY(10px); } }
+
 /* Janelas (Dialogo): no celular sobem de baixo; no computador aparecem com zoom suave. */
 dialog {
   transition: opacity 0.22s ease-out, transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1), overlay 0.28s allow-discrete, display 0.28s allow-discrete;

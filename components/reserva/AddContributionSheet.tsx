@@ -78,7 +78,7 @@ export function AddContributionSheet({ posicoes, variante }: { posicoes: Posicao
           Registrar aporte
         </button>
       ) : (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 bg-fundo px-5 pt-2 pb-3 min-[760px]:hidden">
+        <div data-fixo-embaixo className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 bg-fundo px-5 pt-2 pb-3 min-[760px]:hidden">
           <button type="button" onClick={abrir} className="flex min-h-[54px] w-full items-center justify-center rounded-campo bg-cta text-[18px] font-extrabold text-cta-texto">
             Registrar aporte
           </button>

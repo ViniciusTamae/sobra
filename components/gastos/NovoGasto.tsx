@@ -61,6 +61,7 @@ export function NovoGasto({ categorias, contas, variante }: { categorias: Opcao[
         <button
           type="button"
           onClick={() => setAberto(true)}
+          data-fixo-embaixo
           className="fixed right-5 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 min-h-14 rounded-full bg-cta px-7 text-[18px] font-extrabold text-cta-texto shadow-[0_6px_20px_rgba(0,0,0,0.25)] min-[760px]:hidden"
         >
           + Gasto

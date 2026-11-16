@@ -9,7 +9,7 @@ import { acertoDaIA, categorizarComIA } from "@/lib/categorize";
 import { dicaDoMes } from "@/lib/analise";
 import { listarTransacoes, trocarCategoria } from "@/lib/transacoes";
 import { db } from "@/lib/db";
-import { conversarSobreReserva } from "@/lib/conselho-reserva-db";
+import { avisoDaLeticia, conversarComLeticia } from "@/lib/leticia-db";
 import { alterarConfiguracoes } from "@/lib/configuracoes";
 
 const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
@@ -141,43 +141,67 @@ describe("dica do mês", () => {
   });
 });
 
-describe("Como guardar mais (reserva)", () => {
+describe("LeticiaIA", () => {
   beforeEach(async () => {
-    await admin`delete from configuracoes where chave = 'meta_reserva_centavos'`;
+    // A LeticiaIA lê reserva, configurações, saldos e parcelas: nada cifrado com a chave de outro arquivo de teste
+    await admin`update configuracoes set valor_cifrado = null`;
+    await admin`truncate reserva_movimentos, reserva_posicoes, compromissos, duplicados_ignorados, transacoes_apagadas restart identity cascade`;
+    await admin`update contas set saldo_cifrado = null, saldo_em = null`;
   });
   afterAll(async () => {
     await admin`delete from configuracoes where chave = 'meta_reserva_centavos'`;
   });
 
-  it("sem meta: o app responde sozinho (nem chama a IA)", async () => {
+  it("guardar mais sem meta: o app responde sozinho (nem chama a IA) e aponta a Reserva", async () => {
     const { f } = iaSimulada(() => ({ resposta: "não deveria ser chamada" }));
-    expect(await conversarSobreReserva({ historico: [] })).toMatchObject({ fonte: "app", texto: expect.stringMatching(/Defina a meta/) });
+    expect(await conversarComLeticia({ assunto: "guardar", historico: [] })).toEqual({
+      fonte: "app",
+      texto: expect.stringMatching(/Defina a meta/),
+      tela: "/reserva",
+      iaLigada: true,
+    });
     expect(f).not.toHaveBeenCalled();
   });
 
-  it("com meta: a IA recebe só o resumo do app; resposta sem número inventado passa", async () => {
+  it("a IA recebe o guia do app e só números do app (nunca o nome de quem recebe Pix); a tela sugerida vale se for do app", async () => {
     await importar(entrada("nubank-conta-exemplo.csv"));
     await alterarConfiguracoes({ metaReservaCentavos: 1500000 });
-    const { recebidos } = iaSimulada(() => ({ resposta: "Comece pelos gastos variáveis que mais pesam e guarde a diferença." }));
-    const r = await conversarSobreReserva({ pergunta: "onde corto?", historico: [{ papel: "voce", texto: "oi" }] });
-    expect(r).toEqual({ fonte: "ia", texto: "Comece pelos gastos variáveis que mais pesam e guarde a diferença." });
-    expect(recebidos[0]).toContain('"meta":15000');
+    const { recebidos } = iaSimulada(() => ({ resposta: "Comece pelos gastos variáveis que mais pesam e guarde a diferença.", tela: "/reserva" }));
+    const r = await conversarComLeticia({ pergunta: "onde corto?", historico: [{ papel: "voce", texto: "oi" }] });
+    expect(r).toEqual({ fonte: "ia", texto: "Comece pelos gastos variáveis que mais pesam e guarde a diferença.", tela: "/reserva", iaLigada: true });
+    const tudo = recebidos.join(" ");
+    expect(tudo).toContain('"meta":15000');
+    expect(tudo).toContain("Categorizar em lote"); // o guia vai junto
     // Pix para pessoas nunca vai com nome (M SILVA, IMOBILIARIA EXEMPLO são Pix na fixture)
-    expect(recebidos.join(" ")).not.toMatch(/M SILVA|IMOBILIARIA/);
+    expect(tudo).not.toMatch(/M SILVA|IMOBILIARIA/);
+
+    // Tela que não é do app é descartada
+    iaSimulada(() => ({ resposta: "Abra a tela de administração para resolver.", tela: "https://exemplo.invalido" }));
+    expect(await conversarComLeticia({ pergunta: "como importo?", historico: [] })).toMatchObject({ fonte: "ia", tela: null });
   });
 
-  it("número inventado pela IA: o app responde no lugar", async () => {
+  it("número inventado pela IA: o app responde no lugar, pelo assunto da pergunta", async () => {
     await alterarConfiguracoes({ metaReservaCentavos: 1500000 });
     iaSimulada(() => ({ resposta: "Corte R$ 987.654,32 por mês e a meta chega amanhã." }));
-    const r = await conversarSobreReserva({ historico: [] });
+    const r = await conversarComLeticia({ assunto: "guardar", historico: [] });
     expect(r.fonte).toBe("app");
     expect(r.texto).not.toContain("987");
+    iaSimulada(() => ({ resposta: "Você ainda pode gastar R$ 987,00 por dia." }));
+    expect(await conversarComLeticia({ pergunta: "como importo a fatura?", historico: [] })).toMatchObject({ fonte: "app", tela: "/importar" });
   });
 
   it("IA fora do ar: o app responde no lugar", async () => {
     await alterarConfiguracoes({ metaReservaCentavos: 1500000 });
     iaSimulada(() => ({}), 500);
-    expect((await conversarSobreReserva({ historico: [] })).fonte).toBe("app");
+    expect((await conversarComLeticia({ assunto: "cobrancas", historico: [] })).fonte).toBe("app");
+  });
+
+  it("aviso do canto: nada com o mês tranquilo; duplicados para conferir viram aviso", async () => {
+    await importar(entrada("nubank-conta-exemplo.csv"));
+    expect(await avisoDaLeticia()).toBeNull();
+    const e = entrada("nubank-conta-exemplo.csv");
+    await importar({ ...e, arquivo: "copia.csv", transacoes: [{ ...e.transacoes[0], idExterno: "copia-1" }] });
+    expect(await avisoDaLeticia()).toMatchObject({ tela: "/gastos/duplicados", texto: expect.stringMatching(/duplicado/) });
   });
 });
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SideNav } from "@/components/SideNav";
 import { BottomNav } from "@/components/BottomNav";
 import { Logo } from "@/components/Logo";
+import { LeticiaIA } from "@/components/LeticiaIA";
 
 /** Menu lateral no computador; abaixo de 760 px, cabeçalho com logo + barra inferior. */
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -15,11 +16,13 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <Logo />
           </Link>
         </header>
-        <main className="mx-auto w-full max-w-[1280px] px-5 pt-6 pb-28 min-[760px]:px-10 min-[760px]:pt-10 min-[760px]:pb-16">
+        <main className="mx-auto w-full max-w-[1280px] px-5 pt-6 pb-36 min-[760px]:px-10 min-[760px]:pt-10 min-[760px]:pb-28">
           {children}
         </main>
       </div>
       <BottomNav />
+      {/* Assistente no canto da tela, em todas as telas (celular e computador) */}
+      <LeticiaIA />
     </div>
   );
 }

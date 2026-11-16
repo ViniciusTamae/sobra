@@ -471,7 +471,7 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
               )}
 
               {/* Ação: fixa em cima da barra no celular; abaixo da tabela no computador */}
-              <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex items-center gap-4 border-t border-linha bg-fundo px-5 py-4 min-[760px]:static min-[760px]:mt-6 min-[760px]:border-0 min-[760px]:bg-transparent min-[760px]:p-0">
+              <div data-fixo-embaixo className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 flex items-center gap-4 border-t border-linha bg-fundo px-5 py-4 min-[760px]:static min-[760px]:mt-6 min-[760px]:border-0 min-[760px]:bg-transparent min-[760px]:p-0">
                 <button
                   type="button"
                   disabled={ocupado !== null || previa.resumo.aImportar === 0}
