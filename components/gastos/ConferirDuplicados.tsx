@@ -50,7 +50,7 @@ export function ConferirDuplicados({ grupos }: { grupos: GrupoDuplicado[] }) {
       <p className="text-[15px] text-apagado" aria-live="polite" data-testid="dup-resumo">
         {visiveis.length === 0
           ? "Nenhum possível duplicado. Tudo certo por aqui."
-          : `${visiveis.length === 1 ? "1 caso" : `${visiveis.length} casos`} com a mesma conta e o mesmo nome no mesmo dia (ou com 1 dia de diferença, quando um veio do arquivo e o outro do banco). Duas compras iguais podem ser reais: confira antes.`}
+          : `${visiveis.length === 1 ? "1 caso" : `${visiveis.length} casos`} com a mesma conta e o mesmo nome no mesmo dia (ou com poucos dias de diferença, quando um veio do arquivo e o outro do banco). Duas compras iguais podem ser reais: confira antes.`}
       </p>
       {aviso && (
         <p role="status" className={`mt-3 rounded-campo px-3 py-2 text-[14px] font-semibold ${aviso.tom === "erro" ? "text-estouro" : "bg-campo"}`}>

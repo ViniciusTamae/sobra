@@ -22,8 +22,8 @@ export type LinhaDup = {
 /**
  * igual = mesma conta, dia, valor e nome.
  * entre_fontes = a mesma compra veio do arquivo e do banco com o valor ou o dia um pouco diferente
- * (parcela, compra em dólar com IOF, data de lançamento × data da compra): o casamento automático exige o
- * mesmo valor, então ela entra duas vezes. Mesma conta + mesmo nome + data a até 1 dia, uma de cada fonte.
+ * (parcela, compra em dólar com IOF, data de lançamento × data da compra), e o casamento automático não pegou.
+ * Mesma conta + mesmo nome, uma de cada fonte, com data a até 1 dia (qualquer valor) ou a até 3 dias (mesmo valor).
  */
 export type TipoDup = "igual" | "entre_fontes";
 
@@ -48,7 +48,13 @@ function paresEntreFontes<T extends LinhaDup>(linhas: T[]): [T, T][] {
   for (const b of doBanco) {
     const nome = nomeParaComparar(b.descricaoOriginal);
     const par = doArquivo
-      .filter((a) => !usadas.has(a.id) && a.contaId === b.contaId && distancia(a.data, b.data) <= 1 && nomeParaComparar(a.descricaoOriginal) === nome)
+      .filter(
+        (a) =>
+          !usadas.has(a.id) &&
+          a.contaId === b.contaId &&
+          (distancia(a.data, b.data) <= 1 || (distancia(a.data, b.data) <= 3 && a.valorCentavos === b.valorCentavos)) &&
+          nomeParaComparar(a.descricaoOriginal) === nome,
+      )
       // o mais perto primeiro: mesmo dia, depois o valor mais parecido
       .sort((x, y) => distancia(x.data, b.data) - distancia(y.data, b.data) || Math.abs(x.valorCentavos - b.valorCentavos) - Math.abs(y.valorCentavos - b.valorCentavos) || x.id - y.id)[0];
     if (par) {

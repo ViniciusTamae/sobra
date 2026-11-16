@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { lerConfiguracoes } from "@/lib/configuracoes";
 import { mesAnterior, resumoDoMes, totaisDoMes, type ResumoMes } from "@/lib/metrics";
 import { listarMeses } from "@/lib/transacoes";
+import { hojeSP } from "@/lib/format";
+import { faturaCalculada, type Fatura } from "@/lib/fatura";
 
 /** Meses de histórico usados nas comparações (reserva, anomalias, recorrentes). */
 const HISTORICO_MESES = 6;
@@ -60,14 +62,22 @@ export async function resumoParaTela(mes: string): Promise<ResumoTela> {
   };
 }
 
-export type FaturaDoMes = { vencimento: string; aberta: boolean } | null;
+export type FaturaDoMes = Fatura | null;
 
-/** Fatura do cartão que vence no mês (a importação mais recente com esse vencimento). */
-export async function faturaDoMes(mes: string): Promise<FaturaDoMes> {
-  const [r] = await db()<{ vencimento: string; fatura_aberta: boolean }[]>`
-    select to_char(i.vencimento, 'YYYY-MM-DD') as vencimento, i.fatura_aberta
-      from importacoes i join contas c on c.id = i.conta_id
-     where c.tipo = 'cartao' and i.vencimento is not null and to_char(i.vencimento, 'YYYY-MM') = ${mes}
-     order by i.criado_em desc limit 1`;
-  return r ? { vencimento: r.vencimento, aberta: r.fatura_aberta } : null;
+/**
+ * Fatura do cartão que vence no mês: o vencimento da fatura importada; sem ela, o dia do vencimento que o
+ * sync leu do banco. Aberta ou fechada pela data de hoje (lib/fatura.ts), então o texto se atualiza sozinho.
+ */
+export async function faturaDoMes(mes: string, hoje: string = hojeSP()): Promise<FaturaDoMes> {
+  const [r] = await db()<{ do_arquivo: string | null; dia: number | null; do_sync: string | null }[]>`
+    select
+      (select to_char(i.vencimento, 'YYYY-MM-DD') from importacoes i join contas c on c.id = i.conta_id
+        where c.tipo = 'cartao' and i.formato <> 'pluggy' and to_char(i.vencimento, 'YYYY-MM') = ${mes}
+        order by i.criado_em desc limit 1) as do_arquivo,
+      (select dia_vencimento from contas where tipo = 'cartao' and dia_vencimento is not null
+        order by (banco = 'Nubank') desc nulls last, id limit 1) as dia,
+      (select to_char(i.vencimento, 'YYYY-MM-DD') from importacoes i join contas c on c.id = i.conta_id
+        where c.tipo = 'cartao' and i.formato = 'pluggy' and to_char(i.vencimento, 'YYYY-MM') = ${mes}
+        order by i.criado_em desc limit 1) as do_sync`;
+  return faturaCalculada({ doArquivo: r.do_arquivo, dia: r.dia, doSync: r.do_sync }, mes, hoje);
 }

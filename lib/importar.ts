@@ -2,13 +2,14 @@ import "server-only";
 import { z } from "zod";
 import type postgres from "postgres";
 import { db } from "@/lib/db";
-import { cifrar, cifrarCentavos, decifrarCentavos, hmac } from "@/lib/crypto";
+import { cifrar, cifrarCentavos, decifrar, decifrarCentavos, hmac } from "@/lib/crypto";
 import { chavesDeduplicacao } from "@/lib/parse/hash";
 import { ehMovimentoInvestimento, normalizarDescricao } from "@/lib/parse/normalize";
 import { categorizarPorRegras, regrasEmUso } from "@/lib/regras";
 import { categorizarComIA, type ResultadoIA } from "@/lib/categorize";
 import { contarDuplicados } from "@/lib/duplicados-db";
-import { casarEntreFontes, diasAntes, type LinhaExistente } from "@/lib/pluggy-mapa";
+import { nomeParaComparar } from "@/lib/duplicados";
+import { casarEntreFontes, DIAS_MESMO_NOME, diasAntes, type LinhaExistente } from "@/lib/pluggy-mapa";
 
 /** O que o navegador manda depois de ler o arquivo. O servidor recalcula tudo; não confia em nada além dos dados. */
 export const entradaImportacao = z.object({
@@ -94,15 +95,37 @@ async function categoriaInvestimentos(sql: postgres.Sql): Promise<number | null>
 async function linhasDaOutraFonte(sql: postgres.Sql, e: EntradaPipeline, contaId: number): Promise<LinhaExistente[]> {
   if (e.transacoes.length === 0) return [];
   const datas = e.transacoes.map((t) => t.data).sort();
-  const ini = diasAntes(datas[0], 1);
-  const fim = diasAntes(datas[datas.length - 1], -1);
+  const ini = diasAntes(datas[0], DIAS_MESMO_NOME);
+  const fim = diasAntes(datas[datas.length - 1], -DIAS_MESMO_NOME);
   const doSync = e.formato !== "pluggy"; // arquivo procura no que veio do sync; o sync, no que veio de arquivo
-  const r = await sql<{ id: number; data: string; valor_cifrado: string }[]>`
-    select t.id, to_char(t.data, 'YYYY-MM-DD') as data, t.valor_cifrado
+  const r = await sql<{ id: number; data: string; valor_cifrado: string; descricao_original_cifrada: string }[]>`
+    select t.id, to_char(t.data, 'YYYY-MM-DD') as data, t.valor_cifrado, t.descricao_original_cifrada
       from transacoes t join importacoes i on i.id = t.importacao_id
      where t.conta_id = ${contaId} and t.data between ${ini} and ${fim}
        and (i.formato = 'pluggy') = ${doSync}`;
-  return r.map((x) => ({ id: x.id, data: x.data, valorCentavos: decifrarCentavos(x.valor_cifrado, CTX.valor) }));
+  return r.map((x) => ({
+    id: x.id,
+    data: x.data,
+    valorCentavos: decifrarCentavos(x.valor_cifrado, CTX.valor),
+    nome: nomeParaComparar(decifrar(x.descricao_original_cifrada, CTX.descricaoOriginal)),
+  }));
+}
+
+/**
+ * Linhas do sync que já existem (mesmo id no banco) mas com outro valor agora: o banco corrigiu
+ * (ex.: compra em dólar que antes vinha na moeda da compra). Índice da nova → id e valor gravados.
+ */
+async function valoresMudados(sql: postgres.Sql, e: EntradaPipeline, hashes: string[]): Promise<Map<number, number>> {
+  if (e.formato !== "pluggy") return new Map();
+  const r = await sql<{ id: number; hash: string; valor_cifrado: string }[]>`
+    select id, hash, valor_cifrado from transacoes where hash = any(${hashes})`;
+  const porHash = new Map(r.map((x) => [x.hash, x]));
+  const mudou = new Map<number, number>();
+  e.transacoes.forEach((t, i) => {
+    const x = porHash.get(hashes[i]);
+    if (x && decifrarCentavos(x.valor_cifrado, CTX.valor) !== t.valorCentavos) mudou.set(i, x.id);
+  });
+  return mudou;
 }
 
 async function calcular(sql: postgres.Sql, e: EntradaPipeline, gravarRegras: boolean) {
@@ -117,13 +140,18 @@ async function calcular(sql: postgres.Sql, e: EntradaPipeline, gravarRegras: boo
         union select hash from transacoes_apagadas where hash = any(${hashes})`
     ).map((r) => r.hash),
   );
-  // Sem o mesmo hash, mas já trazida pela outra fonte (mesmo valor, data a até 1 dia): também "existe".
-  const semHash = e.transacoes.map((t, i) => ({ t, i })).filter(({ i }) => !existentes.has(hashes[i]));
-  const casadas = casarEntreFontes(semHash.map(({ t }) => t), await linhasDaOutraFonte(sql, e, contaId));
+  // Sem o mesmo hash, mas já trazida pela outra fonte (mesmo valor, data a até 1 dia; mesmo nome, até 3): também "existe".
+  // Linhas do sync com o valor corrigido pelo banco entram de novo no casamento (antes não casavam por causa do valor).
+  const mudados = await valoresMudados(sql, e, hashes);
+  const semHash = e.transacoes.map((t, i) => ({ t, i })).filter(({ i }) => !existentes.has(hashes[i]) || mudados.has(i));
+  const casadas = casarEntreFontes(
+    semHash.map(({ t }) => ({ ...t, nome: nomeParaComparar(t.descricaoOriginal) })),
+    await linhasDaOutraFonte(sql, e, contaId),
+  );
   const daOutraFonte = new Map([...casadas].map(([k, id]) => [semHash[k].i, id]));
   const regras = await regrasEmUso(sql, gravarRegras);
 
-  const linhas: (LinhaPrevia & { hash: string; descricao: string; idDaOutraFonte: number | null })[] = e.transacoes.map((t, indice) => {
+  const linhas: (LinhaPrevia & { hash: string; descricao: string; idDaOutraFonte: number | null; idGravado: number | null })[] = e.transacoes.map((t, indice) => {
     const descricao = normalizarDescricao(t.descricaoOriginal);
     const investimento = t.ignorarNoTotal && ehMovimentoInvestimento(t.descricaoOriginal);
     const categoriaId = investimento ? investimentos : t.ignorarNoTotal ? null : categorizarPorRegras(descricao, regras);
@@ -132,7 +160,16 @@ async function calcular(sql: postgres.Sql, e: EntradaPipeline, gravarRegras: boo
       : categoriaId === null && !t.ignorarNoTotal
         ? "revisar"
         : "novo";
-    return { indice, situacao, categoriaId, ignorarNoTotal: t.ignorarNoTotal, hash: hashes[indice], descricao, idDaOutraFonte: daOutraFonte.get(indice) ?? null };
+    return {
+      indice,
+      situacao,
+      categoriaId,
+      ignorarNoTotal: t.ignorarNoTotal,
+      hash: hashes[indice],
+      descricao,
+      idDaOutraFonte: daOutraFonte.get(indice) ?? null,
+      idGravado: mudados.get(indice) ?? null, // já gravada pelo sync, com o valor antigo
+    };
   });
 
   const novos = linhas.filter((l) => l.situacao === "novo").length;
@@ -199,6 +236,22 @@ export async function gravarImportacaoEm(sql: postgres.Sql, e: EntradaPipeline) 
   for (const l of linhas) {
     const t = e.transacoes[l.indice];
     const mes = t.mesReferencia ?? mesDeReferencia(e, t.data);
+    if (l.idGravado !== null) {
+      if (l.idDaOutraFonte !== null) {
+        // Com o valor certo, era a mesma compra do arquivo: a cópia do sync sai (a sua escolha de categoria vai junto)
+        // e o id dela fica em transacoes_apagadas para não voltar.
+        await sql`
+          update transacoes d set categoria_id = s.categoria_id, origem_categoria = 'manual', precisa_revisao = false
+            from transacoes s
+           where d.id = ${l.idDaOutraFonte} and s.id = ${l.idGravado} and s.origem_categoria = 'manual'
+             and s.categoria_id is not null and d.origem_categoria <> 'manual'`;
+        await sql`insert into transacoes_apagadas (hash) values (${l.hash}) on conflict do nothing`;
+        await sql`delete from transacoes where id = ${l.idGravado}`;
+      } else {
+        await sql`update transacoes set valor_cifrado = ${cifrarCentavos(t.valorCentavos, CTX.valor)} where id = ${l.idGravado}`;
+      }
+      continue;
+    }
     if (l.idDaOutraFonte !== null) {
       // A mesma transferência veio por arquivo (sem CPF): o sync, que sabe que é entre contas suas, marca a linha.
       if (t.entreContas) {

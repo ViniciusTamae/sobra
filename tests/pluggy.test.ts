@@ -61,6 +61,9 @@ describe("valores", () => {
     expect(valorNoApp(tx({ amount: -100, type: "DEBIT" }), "conta")).toBe(-10000);
     expect(valorNoApp(tx({ amount: -100, type: "CREDIT" }), "conta")).toBe(10000);
     expect(valorNoApp(tx({ amount: -100, type: null }), "conta")).toBe(-10000);
+    // Compra em dólar: vale o valor em reais da fatura, não o da moeda da compra
+    expect(valorNoApp(tx({ amount: 10, amountInAccountCurrency: 52.4, currencyCode: "USD" }), "cartao")).toBe(-5240);
+    expect(valorNoApp(tx({ amount: 10, amountInAccountCurrency: null }), "cartao")).toBe(-1000);
   });
 });
 
@@ -103,6 +106,21 @@ describe("datas", () => {
 });
 
 describe("casarEntreFontes", () => {
+  it("mesmo nome e valor casa até 3 dias; sem o mesmo nome, só até 1", () => {
+    const r = casarEntreFontes(
+      [
+        { data: "2026-10-12", valorCentavos: -3000, nome: "FARMACIA EXEMPLO" },
+        { data: "2026-10-12", valorCentavos: -700, nome: "PADARIA" },
+        { data: "2026-10-12", valorCentavos: -900, nome: "LOJA" },
+      ],
+      [
+        { id: 1, data: "2026-10-14", valorCentavos: -3000, nome: "FARMACIA EXEMPLO" },
+        { id: 2, data: "2026-10-14", valorCentavos: -700, nome: "OUTRA" },
+        { id: 3, data: "2026-10-16", valorCentavos: -900, nome: "LOJA" },
+      ],
+    );
+    expect([...r]).toEqual([[0, 1]]);
+  });
   it("mesmo valor e data a até 1 dia = mesma compra; valor diferente não casa", () => {
     const r = casarEntreFontes(
       [

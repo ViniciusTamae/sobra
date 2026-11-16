@@ -140,7 +140,8 @@ function periodo(xs: Transacao[]) {
 function detalheCartao(xs: Transacao[], fatura: FaturaDoMes) {
   const compras = `compras ${periodo(xs)}`;
   if (!fatura) return compras;
-  return `Fatura que vence em ${dataCurta(fatura.vencimento)}${fatura.aberta ? " (ainda aberta)" : ""} · ${compras}`;
+  const situacao = fatura.aberta ? `aberta, fecha em ${dataCurta(fatura.fechamento)}` : `fechou em ${dataCurta(fatura.fechamento)}`;
+  return `Fatura que vence em ${dataCurta(fatura.vencimento)} (${situacao}) · ${compras}`;
 }
 
 function LinhaResumo({ rotulo, centavos, sinal, cor }: { rotulo: string; centavos: number; sinal: "+" | "−"; cor?: string }) {

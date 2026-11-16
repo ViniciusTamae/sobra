@@ -64,6 +64,8 @@ test("Ajustes pelo menu → Sincronizar agora: os lançamentos entram uma vez s�
   // A compra do cartão conta no mês da fatura aberta
   await page.goto(`/gastos?mes=${linhas[0].mes}`);
   await expect(page.getByText("Padaria Exemplo").filter({ visible: true }).first()).toBeVisible();
+  // Sem arquivo importado, o texto da fatura sai do dia do vencimento que o banco informou (aberta: fecha 7 dias antes)
+  await expect(page.getByRole("region", { name: "Cartão de crédito" })).toContainText(/Fatura que vence em \d\d\/\d\d \(aberta, fecha em \d\d\/\d\d\)/);
 });
 
 test("autorização vencida no Meu Pluggy: aviso para reconectar, sem erro", async ({ page }) => {

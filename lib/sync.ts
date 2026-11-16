@@ -47,6 +47,8 @@ type Lote = {
   tipo: "cartao" | "conta";
   transacoes: TransacaoSincronizada[];
   vencimentoAberta: string | null;
+  /** Cartão: dia do vencimento (gravado em contas.dia_vencimento para o texto da fatura de cada mês). */
+  diaVencimento: number | null;
   /** Começo do que foi lido (30 dias, ou o histórico inteiro na 1ª vez da conta corrente). */
   desde: string;
   /** O item leu tudo certo: dá para apagar o que o Pluggy apagou. */
@@ -143,7 +145,7 @@ async function buscar() {
         tipo === "conta" && typeof conta.balance === "number" && Number.isFinite(conta.balance)
           ? { centavos: centavosDe(conta.balance), em: item.lastUpdatedAt ?? new Date().toISOString() }
           : null;
-      lotes.push({ contaId: doApp.id, tipo, transacoes, vencimentoAberta, desde, podeRemover: itemLeuTudo(item), historicoCompleto, saldo, futuras });
+      lotes.push({ contaId: doApp.id, tipo, transacoes, vencimentoAberta, diaVencimento: dia, desde, podeRemover: itemLeuTudo(item), historicoCompleto, saldo, futuras });
     }
   }
   return { lotes, reconectar, atualizado, consentimento };
@@ -162,6 +164,7 @@ async function gravar(sql: postgres.Sql, lotes: Lote[]) {
     if (lote.saldo) {
       await sql`update contas set saldo_cifrado = ${cifrarCentavos(lote.saldo.centavos, "contas.saldo")}, saldo_em = ${lote.saldo.em} where id = ${lote.contaId}`;
     }
+    if (lote.diaVencimento) await sql`update contas set dia_vencimento = ${lote.diaVencimento} where id = ${lote.contaId}`;
     if (lote.vencimentoAberta) {
       // A fatura que estava aberta no sync anterior já fechou: o mês dela deixa de ser provisório.
       await sql`update importacoes set fatura_aberta = false where formato = 'pluggy' and conta_id = ${lote.contaId} and vencimento < ${lote.vencimentoAberta}`;

@@ -115,7 +115,7 @@ test("gastos separados em dois blocos: cartão (com a fatura) e conta", async ({
   await page.goto("/gastos?mes=2026-11");
   const cartao = page.getByRole("region", { name: "Cartão de crédito" });
   const daConta = page.getByRole("region", { name: "Conta · débito, Pix e dinheiro" });
-  await expect(cartao).toContainText("Fatura que vence em 06/11");
+  await expect(cartao).toContainText("Fatura que vence em 06/11 (fechou em 30/10)");
   await expect(cartao).toContainText("compras de 10/10 a 31/10");
   await expect(cartao).toContainText("R$ 2.285,23"); // compras − estorno
   await expect(daConta).toContainText("movimentos de 03/11 a 08/11");

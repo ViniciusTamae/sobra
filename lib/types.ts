@@ -151,6 +151,7 @@ export type Database = {
       contas: {
         Row: {
           banco: string | null;
+          dia_vencimento: number | null;
           historico_completo: boolean;
           id: number;
           nome: string;
@@ -162,6 +163,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           banco?: string | null;
+          dia_vencimento?: number | null;
           historico_completo?: boolean;
           id?: number;
           nome: string;
@@ -172,6 +174,7 @@ export type Database = {
         };
         Update: {
           banco?: string | null;
+          dia_vencimento?: number | null;
           historico_completo?: boolean;
           id?: number;
           nome?: string;

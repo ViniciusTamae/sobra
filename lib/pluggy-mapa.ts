@@ -26,6 +26,9 @@ export type TransacaoPluggy = {
   description: string;
   descriptionRaw?: string | null;
   amount: number;
+  /** Compra em outra moeda (ex.: dólar): `amount` vem na moeda da compra; este é o valor em reais na fatura. */
+  amountInAccountCurrency?: number | null;
+  currencyCode?: string | null;
   date: string;
   type?: "DEBIT" | "CREDIT" | string | null;
   status?: "PENDING" | "POSTED" | string | null;
@@ -98,9 +101,13 @@ export function centavosDe(valor: number): number {
   return Math.round(valor * 100);
 }
 
-/** Valor com o sinal do app: negativo = gasto/saída, positivo = entrada/estorno. */
+/**
+ * Valor com o sinal do app: negativo = gasto/saída, positivo = entrada/estorno.
+ * Compra em outra moeda: o valor em reais (amountInAccountCurrency), não o da moeda da compra.
+ */
 export function valorNoApp(t: TransacaoPluggy, tipo: "cartao" | "conta"): number {
-  const c = centavosDe(t.amount);
+  const emReais = typeof t.amountInAccountCurrency === "number" && Number.isFinite(t.amountInAccountCurrency) && t.amountInAccountCurrency !== 0;
+  const c = centavosDe(emReais ? t.amountInAccountCurrency! : t.amount);
   if (tipo === "cartao") return -c;
   if (t.type === "DEBIT") return -Math.abs(c);
   if (t.type === "CREDIT") return Math.abs(c);
@@ -123,7 +130,8 @@ export function diaDoVencimento(balanceDueDate: string | null | undefined, fatur
   return melhor;
 }
 
-function dataNoMes(ano: number, mes: number, dia: number): string {
+/** Dia `dia` do mês (1–12), ou o último dia quando o mês é mais curto. */
+export function dataNoMes(ano: number, mes: number, dia: number): string {
   const ultimo = new Date(Date.UTC(ano, mes, 0)).getUTCDate(); // mes 1–12
   const d = new Date(Date.UTC(ano, mes - 1, Math.min(dia, ultimo)));
   return d.toISOString().slice(0, 10);
@@ -207,22 +215,34 @@ export function distanciaDias(a: string, b: string): number {
   return Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86_400_000;
 }
 
-export type LinhaExistente = { id: number; data: string; valorCentavos: number };
+/** `nome` = trecho da regra (nomeParaComparar): permite casar mesmo valor com até 3 dias de diferença. */
+export type LinhaExistente = { id: number; data: string; valorCentavos: number; nome?: string };
+
+/** Até quantos dias de diferença o mesmo valor casa quando o nome também é o mesmo (data da compra × do lançamento). */
+export const DIAS_MESMO_NOME = 3;
 
 /**
  * Casamento entre fontes (CSV/OFX ↔ Pluggy): a mesma compra vem com ids e às vezes descrições diferentes.
- * Mesma conta + mesmo valor + data a até 1 dia = mesmo gasto. Cada linha existente casa com uma só nova
- * (duas corridas iguais no mesmo dia continuam sendo duas). Devolve índice da nova → id da que já existe.
+ * Mesma conta + mesmo valor + data a até 1 dia = mesmo gasto; com o mesmo nome, até DIAS_MESMO_NOME dias
+ * (o banco às vezes usa a data da compra e o arquivo a do lançamento). Cada linha existente casa com uma só
+ * nova (duas corridas iguais no mesmo dia continuam sendo duas). Devolve índice da nova → id da que já existe.
  */
-export function casarEntreFontes(novas: Pick<TransacaoLida, "data" | "valorCentavos">[], existentes: LinhaExistente[]): Map<number, number> {
+export function casarEntreFontes(
+  novas: (Pick<TransacaoLida, "data" | "valorCentavos"> & { nome?: string })[],
+  existentes: LinhaExistente[],
+): Map<number, number> {
   const usadas = new Set<number>();
   const casadas = new Map<number, number>();
-  // Primeiro as de mesma data, depois as de 1 dia de diferença (evita roubar o par exato de outra linha).
-  for (const tolerancia of [0, 1]) {
+  // Do mais perto ao mais longe (evita roubar o par exato de outra linha); de 2 dias em diante, só com o mesmo nome.
+  for (let tolerancia = 0; tolerancia <= DIAS_MESMO_NOME; tolerancia++) {
     novas.forEach((n, i) => {
       if (casadas.has(i)) return;
       const par = existentes.find(
-        (e) => !usadas.has(e.id) && e.valorCentavos === n.valorCentavos && distanciaDias(e.data, n.data) <= tolerancia,
+        (e) =>
+          !usadas.has(e.id) &&
+          e.valorCentavos === n.valorCentavos &&
+          distanciaDias(e.data, n.data) === tolerancia &&
+          (tolerancia <= 1 || (Boolean(n.nome) && n.nome === e.nome)),
       );
       if (par) {
         usadas.add(par.id);

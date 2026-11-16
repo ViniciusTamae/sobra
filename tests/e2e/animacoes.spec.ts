@@ -191,16 +191,32 @@ test("seletor de mês: o nome entra do lado da seta clicada", async ({ page }) =
   await entrar(page, EMAIL_TESTE);
   await importar(page, "nubank-exemplo.csv");
   await page.goto("/gastos?mes=2026-10");
-  const nome = page.locator(".nome-do-mes").filter({ visible: true });
+  // Grava a direção e a animação do nome do mês enquanto a troca acontece (a direção some 400 ms depois:
+  // olhar só no fim deixava o teste correndo contra o relógio).
+  await page.evaluate(() => {
+    const w = window as unknown as { __direcoes: string[]; __animacoes: string[] };
+    w.__direcoes = [];
+    w.__animacoes = [];
+    const anotar = () => {
+      const d = document.documentElement.dataset.direcaoMes;
+      if (d) w.__direcoes.push(d);
+      for (const el of document.querySelectorAll<HTMLElement>(".nome-do-mes")) {
+        const a = getComputedStyle(el).animationName;
+        if (a && a !== "none") w.__animacoes.push(a);
+      }
+    };
+    new MutationObserver(anotar).observe(document.documentElement, { attributes: true, subtree: true, childList: true, characterData: true });
+  });
+  const visto = (k: "__direcoes" | "__animacoes") => page.evaluate((k) => (window as unknown as Record<string, string[]>)[k], k);
 
   await page.getByRole("button", { name: /^Próximo mês:/ }).first().click();
   await expect(page).toHaveURL(/mes=2026-11/);
-  expect(await page.evaluate(() => document.documentElement.dataset.direcaoMes)).toBe("proximo");
-  expect(await nome.evaluate((e) => getComputedStyle(e).animationName)).toBe("sobra-mes-da-direita");
+  await expect.poll(() => visto("__direcoes")).toContain("proximo");
+  await expect.poll(() => visto("__animacoes")).toContain("sobra-mes-da-direita");
 
   await page.getByRole("button", { name: /^Mês anterior:/ }).first().click();
   await expect(page).toHaveURL(/mes=2026-10/);
-  expect(await nome.evaluate((e) => getComputedStyle(e).animationName)).toBe("sobra-mes-da-esquerda");
+  await expect.poll(() => visto("__animacoes")).toContain("sobra-mes-da-esquerda");
   // Depois de entrar, a direção é esquecida (outra tela não anima à toa)
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.direcaoMes ?? null)).toBeNull();
 });

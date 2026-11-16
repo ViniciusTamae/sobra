@@ -6,6 +6,8 @@ import { urlAdminTeste, urlAppTeste } from "../helpers/supabase-local";
 import { lerExtrato } from "@/lib/parse";
 import { importar, type EntradaImportacao } from "@/lib/importar";
 import { estadoSync, parcelasDoBanco, saldosDasContas, sincronizar } from "@/lib/sync";
+import { faturaDoMes } from "@/lib/resumo";
+import { trocarCategoria } from "@/lib/transacoes";
 import { _esquecerChave } from "@/lib/pluggy";
 import { diasAntes, vencimentoDaCompra } from "@/lib/pluggy-mapa";
 import { hojeSP } from "@/lib/format";
@@ -15,7 +17,7 @@ import { db } from "@/lib/db";
 
 const admin = postgres(urlAdminTeste(), { max: 1, onnotice: () => {} });
 
-type Tx = { id: string; description: string; amount: number; date: string; type?: string; paymentData?: unknown };
+type Tx = { id: string; description: string; amount: number; amountInAccountCurrency?: number; date: string; type?: string; paymentData?: unknown };
 type Cenario = {
   item?: Record<string, unknown>;
   auth?: number;
@@ -364,5 +366,73 @@ describe("sincronizar", () => {
     const [a, b] = await Promise.all([sincronizar("cron"), sincronizar("manual")]);
     expect(a.inseridas + b.inseridas).toBe(1);
     expect(await contar()).toBe(1);
+  });
+});
+
+describe("fatura de um mês que não muda à toa", () => {
+  const fatura = (linhas: [string, string, number][]): EntradaImportacao => ({
+    arquivo: "Nubank_2026-11-06.csv",
+    tipo: "cartao",
+    formato: "csv",
+    faturaAberta: false,
+    vencimento: "2026-11-06",
+    transacoes: linhas.map(([data, descricaoOriginal, valorCentavos]) => ({ data, descricaoOriginal, valorCentavos, ignorarNoTotal: false })),
+  });
+  const d = (n: number) => diasAntes(hojeSP(), n);
+
+  it("compra em dólar: entra com o valor em reais (amountInAccountCurrency) e casa com a da fatura", async () => {
+    await importar(fatura([[d(5), "Assinatura Exemplo", -5240]]));
+    cenario.cartao = [{ id: "us1", description: "ASSINATURA EXEMPLO", amount: 10, amountInAccountCurrency: 52.4, date: dia(4) }];
+    expect(await sincronizar("cron")).toMatchObject({ situacao: "ok", inseridas: 0 });
+    expect(await contar()).toBe(1);
+  });
+
+  it("o banco corrige o valor de uma compra já gravada: a cópia que agora casa com a fatura sai (e a sua categoria fica)", async () => {
+    await importar(fatura([[d(5), "Assinatura Exemplo", -5240]]));
+    // Sync antigo: gravou o valor na moeda da compra (não casou com a fatura)
+    cenario.cartao = [{ id: "us1", description: "ASSINATURA EXEMPLO", amount: 10, date: dia(4) }];
+    expect((await sincronizar("cron")).inseridas).toBe(1);
+    const [{ id: doSync }] = await admin`select t.id from transacoes t join importacoes i on i.id = t.importacao_id where i.formato = 'pluggy'`;
+    const assinaturas = (await admin`select id from categorias where nome = 'Assinaturas'`)[0].id as number;
+    await trocarCategoria(doSync as number, { categoriaId: assinaturas });
+
+    // Agora em reais: casa com a da fatura; a cópia do sync sai, a categoria passa para a que fica e não volta
+    cenario.cartao = [{ id: "us1", description: "ASSINATURA EXEMPLO", amount: 10, amountInAccountCurrency: 52.4, date: dia(4) }];
+    expect((await sincronizar("cron")).inseridas).toBe(0);
+    const linhas = await admin`select i.formato, t.categoria_id, t.origem_categoria from transacoes t join importacoes i on i.id = t.importacao_id`;
+    expect(linhas).toEqual([{ formato: "csv", categoria_id: assinaturas, origem_categoria: "manual" }]);
+    expect((await sincronizar("cron")).inseridas).toBe(0);
+    expect(await contar()).toBe(1);
+  });
+
+  it("valor corrigido sem par no arquivo: só atualiza o valor", async () => {
+    cenario.cartao = [{ id: "us2", description: "LOJA EXTERIOR EXEMPLO", amount: 10, date: dia(4) }];
+    await sincronizar("cron");
+    cenario.cartao = [{ id: "us2", description: "LOJA EXTERIOR EXEMPLO", amount: 10, amountInAccountCurrency: 53.1, date: dia(4) }];
+    expect((await sincronizar("cron")).inseridas).toBe(0);
+    const [{ valor_cifrado }] = await admin`select valor_cifrado from transacoes`;
+    const { decifrarCentavos } = await import("@/lib/crypto");
+    expect(decifrarCentavos(valor_cifrado as string, "transacoes.valor")).toBe(-5310);
+  });
+
+  it("mesmo nome e valor com 2 dias de diferença (data da compra × do lançamento) é a mesma compra", async () => {
+    await importar(fatura([[d(5), "Farmacia Exemplo", -3000]]));
+    cenario.cartao = [{ id: "f1", description: "FARMACIA EXEMPLO", amount: 30, date: dia(7) }];
+    expect((await sincronizar("cron")).inseridas).toBe(0);
+    // Outro nome com o mesmo valor 2 dias antes: é outra compra
+    cenario.cartao = [{ id: "f2", description: "Padaria Exemplo", amount: 30, date: dia(7) }];
+    expect((await sincronizar("cron")).inseridas).toBe(1);
+  });
+
+  it("o sync guarda o dia do vencimento: o texto da fatura de qualquer mês sai dele, aberta ou fechada pela data de hoje", async () => {
+    cenario.vencimentoAberta = "2026-12-06T03:00:00.000Z";
+    await sincronizar("cron");
+    const [{ dia_vencimento }] = await admin`select dia_vencimento from contas where nome = 'Nubank cartão'`;
+    expect(dia_vencimento).toBe(6);
+    expect(await faturaDoMes("2027-01", "2026-12-20")).toEqual({ vencimento: "2027-01-06", fechamento: "2026-12-30", aberta: true });
+    expect(await faturaDoMes("2027-01", "2026-12-30")).toMatchObject({ aberta: false });
+    // A fatura importada manda no vencimento do mês dela
+    await importar(fatura([[d(5), "Farmacia Exemplo", -3000]]));
+    expect(await faturaDoMes("2026-11", "2026-11-16")).toEqual({ vencimento: "2026-11-06", fechamento: "2026-10-30", aberta: false });
   });
 });
