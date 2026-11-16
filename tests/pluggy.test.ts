@@ -106,7 +106,7 @@ describe("datas", () => {
 });
 
 describe("casarEntreFontes", () => {
-  it("mesmo nome e valor casa até 3 dias; sem o mesmo nome, só até 1", () => {
+  it("mesmo nome e valor casa até 5 dias; sem o mesmo nome, só até 1", () => {
     const r = casarEntreFontes(
       [
         { data: "2026-10-12", valorCentavos: -3000, nome: "FARMACIA EXEMPLO" },
@@ -114,9 +114,9 @@ describe("casarEntreFontes", () => {
         { data: "2026-10-12", valorCentavos: -900, nome: "LOJA" },
       ],
       [
-        { id: 1, data: "2026-10-14", valorCentavos: -3000, nome: "FARMACIA EXEMPLO" },
+        { id: 1, data: "2026-10-16", valorCentavos: -3000, nome: "FARMACIA EXEMPLO" },
         { id: 2, data: "2026-10-14", valorCentavos: -700, nome: "OUTRA" },
-        { id: 3, data: "2026-10-16", valorCentavos: -900, nome: "LOJA" },
+        { id: 3, data: "2026-10-18", valorCentavos: -900, nome: "LOJA" },
       ],
     );
     expect([...r]).toEqual([[0, 1]]);

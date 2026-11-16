@@ -218,8 +218,11 @@ export function distanciaDias(a: string, b: string): number {
 /** `nome` = trecho da regra (nomeParaComparar): permite casar mesmo valor com até 3 dias de diferença. */
 export type LinhaExistente = { id: number; data: string; valorCentavos: number; nome?: string };
 
-/** Até quantos dias de diferença o mesmo valor casa quando o nome também é o mesmo (data da compra × do lançamento). */
-export const DIAS_MESMO_NOME = 3;
+/**
+ * Até quantos dias de diferença o mesmo valor casa quando o nome também é o mesmo: o banco às vezes usa a data da
+ * compra e a fatura a do lançamento (compra em dólar chega a lançar 4 dias depois).
+ */
+export const DIAS_MESMO_NOME = 5;
 
 /**
  * Casamento entre fontes (CSV/OFX ↔ Pluggy): a mesma compra vem com ids e às vezes descrições diferentes.

@@ -53,7 +53,7 @@ describe("duplicados", () => {
     it("não junta: mesma fonte, 2 dias, outro nome ou outra conta", () => {
       expect(acharDuplicados([arq(1), arq(2, { valorCentavos: -100 })], () => false)).toEqual([]);
       expect(acharDuplicados([arq(1), bco(2, { data: "2026-11-01", valorCentavos: -100 })], () => false)).toEqual([]); // 2 dias e outro valor
-      expect(acharDuplicados([arq(1), bco(2, { data: "2026-11-03" })], () => false)).toEqual([]); // 4 dias
+      expect(acharDuplicados([arq(1), bco(2, { data: "2026-11-05" })], () => false)).toEqual([]); // 6 dias
       expect(acharDuplicados([arq(1), bco(2, { descricaoOriginal: "Outro Curso" })], () => false)).toEqual([]);
       expect(acharDuplicados([arq(1), bco(2, { contaId: 2 })], () => false)).toEqual([]);
     });
@@ -66,8 +66,8 @@ describe("duplicados", () => {
       const iguais = acharDuplicados([arq(1), arq(2), bco(3, { valorCentavos: -1 })], () => false);
       expect(iguais.map((x) => x.tipo)).toEqual(["igual"]); // 1 e 2 já são um grupo igual: o 3 não vira par com eles
     });
-    it("mesmo valor: até 3 dias de diferença ainda é par", () => {
-      expect(acharDuplicados([arq(1), bco(2, { data: "2026-11-02" })], () => false).map((g) => g.chave)).toEqual(["fontes|1|2"]);
+    it("mesmo valor: até 5 dias de diferença ainda é par", () => {
+      expect(acharDuplicados([arq(1), bco(2, { data: "2026-11-04" })], () => false).map((g) => g.chave)).toEqual(["fontes|1|2"]);
     });
     it("'são diferentes' vale para o par", () => {
       expect(acharDuplicados([arq(1), bco(2, { valorCentavos: -1 })], (k) => k === "fontes|1|2")).toEqual([]);

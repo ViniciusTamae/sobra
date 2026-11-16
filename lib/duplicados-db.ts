@@ -10,7 +10,7 @@ const CTX_CHAVE = "duplicados.chave";
 export type LinhaDuplicada = LinhaDup & { categoriaNome: string | null; categoriaCor: string | null; fonte: "arquivo" | "banco" | "manual"; contaNome: string };
 export type GrupoDuplicado = { chave: string; tipo: TipoDup; linhas: LinhaDuplicada[]; fica: number };
 
-/** Só lançamentos com outro na mesma conta a até 3 dias (filtro barato no banco, sem decifrar tudo). */
+/** Só lançamentos com outro na mesma conta a até 5 dias (filtro barato no banco, sem decifrar tudo). */
 async function candidatos(sql: postgres.Sql): Promise<LinhaDuplicada[]> {
   const r = await sql<
     {
@@ -35,7 +35,7 @@ async function candidatos(sql: postgres.Sql): Promise<LinhaDuplicada[]> {
       left join categorias k on k.id = t.categoria_id
       left join importacoes i on i.id = t.importacao_id
      where exists (select 1 from transacoes o
-                    where o.conta_id = t.conta_id and o.id <> t.id and o.data between t.data - 3 and t.data + 3)`;
+                    where o.conta_id = t.conta_id and o.id <> t.id and o.data between t.data - 5 and t.data + 5)`;
   return r.map((l) => ({
     id: l.id,
     contaId: l.conta_id,

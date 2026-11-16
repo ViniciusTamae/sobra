@@ -5,6 +5,7 @@
  */
 import { normalizarDescricao } from "@/lib/parse/normalize";
 import { normalizarPadrao, sugerirPadrao } from "@/lib/padrao";
+import { DIAS_MESMO_NOME } from "@/lib/pluggy-mapa";
 
 export type LinhaDup = {
   id: number;
@@ -23,7 +24,7 @@ export type LinhaDup = {
  * igual = mesma conta, dia, valor e nome.
  * entre_fontes = a mesma compra veio do arquivo e do banco com o valor ou o dia um pouco diferente
  * (parcela, compra em dólar com IOF, data de lançamento × data da compra), e o casamento automático não pegou.
- * Mesma conta + mesmo nome, uma de cada fonte, com data a até 1 dia (qualquer valor) ou a até 3 dias (mesmo valor).
+ * Mesma conta + mesmo nome, uma de cada fonte, com data a até 1 dia (qualquer valor) ou a até DIAS_MESMO_NOME (5) dias (mesmo valor).
  */
 export type TipoDup = "igual" | "entre_fontes";
 
@@ -52,7 +53,7 @@ function paresEntreFontes<T extends LinhaDup>(linhas: T[]): [T, T][] {
         (a) =>
           !usadas.has(a.id) &&
           a.contaId === b.contaId &&
-          (distancia(a.data, b.data) <= 1 || (distancia(a.data, b.data) <= 3 && a.valorCentavos === b.valorCentavos)) &&
+          (distancia(a.data, b.data) <= 1 || (distancia(a.data, b.data) <= DIAS_MESMO_NOME && a.valorCentavos === b.valorCentavos)) &&
           nomeParaComparar(a.descricaoOriginal) === nome,
       )
       // o mais perto primeiro: mesmo dia, depois o valor mais parecido

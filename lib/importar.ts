@@ -140,7 +140,7 @@ async function calcular(sql: postgres.Sql, e: EntradaPipeline, gravarRegras: boo
         union select hash from transacoes_apagadas where hash = any(${hashes})`
     ).map((r) => r.hash),
   );
-  // Sem o mesmo hash, mas já trazida pela outra fonte (mesmo valor, data a até 1 dia; mesmo nome, até 3): também "existe".
+  // Sem o mesmo hash, mas já trazida pela outra fonte (mesmo valor, data a até 1 dia; mesmo nome, até 5): também "existe".
   // Linhas do sync com o valor corrigido pelo banco entram de novo no casamento (antes não casavam por causa do valor).
   const mudados = await valoresMudados(sql, e, hashes);
   const semHash = e.transacoes.map((t, i) => ({ t, i })).filter(({ i }) => !existentes.has(hashes[i]) || mudados.has(i));
