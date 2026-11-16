@@ -23,6 +23,15 @@ describe("sugerirPadrao", () => {
     ["Netflix.com", "NETFLIX.COM"], // só sobraria o domínio: mantém
     ["SP", "SP"], // curto demais para tirar o fim: mantém
     ["Pix", "PIX"], // não sobra nada além do prefixo: mantém
+    // Pix para a mesma pessoa em formatos diferentes (arquivo, Nubank e Itaú pelo banco) → mesmo trecho
+    ["Transferência enviada pelo Pix - SAMUEL EXEMPLO - •••.123.456-•• - BANCO X (0001) Agência: 1 Conta: 2-3", "SAMUEL EXEMPLO"],
+    ["Pix enviado|Samuel Exemplo", "SAMUEL EXEMPLO"],
+    ["PIX ENVIADO - SAMUEL EXEMPLO - 15/10", "SAMUEL EXEMPLO"],
+    ["PIX TRANSF SAMUEL EXEMPLO 15/10", "SAMUEL EXEMPLO"],
+    ["PIX TRANSF  SAMUEL EXEMPLO15/10", "SAMUEL"], // data colada no nome: sobra o primeiro nome
+    ["PIX QRS SAMUEL EXEMPLO 1234567", "SAMUEL EXEMPLO"],
+    ["TED ENVIADA 341 0001 SAMUEL EXEMPLO", "SAMUEL EXEMPLO"],
+    ["Transferência Pix enviada SAMUEL EXEMPLO BANCO ITAU AG 1", "SAMUEL EXEMPLO"],
   ])("%s → %s", (descricao, esperado) => {
     expect(sugerirPadrao(descricao)).toBe(esperado);
   });

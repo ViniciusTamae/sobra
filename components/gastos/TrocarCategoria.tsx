@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useAlcanceDoTrecho } from "./useAlcanceDoTrecho";
 import { sugerirPadrao } from "@/lib/padrao";
 import { CORES, primeiraCorLivre } from "@/lib/cores";
 import { ehTransferencia } from "@/lib/privacidade";
@@ -18,24 +19,6 @@ const ALCANCES: [Alcance, string][] = [
 const gastos = (n: number) => `${n} gasto${n === 1 ? "" : "s"}`;
 const meses = (n: number) => `${n} ${n === 1 ? "mês" : "meses"}`;
 
-/** "Combina com 12 gastos sem categoria em 5 meses": o que o trecho pegaria hoje (fora este gasto). */
-function useAlcanceDoTrecho(padrao: string, excluirId: number, ligado: boolean) {
-  const [r, setR] = useState<{ padrao: string; gastos: number; meses: number; invalido?: boolean } | null>(null);
-  useEffect(() => {
-    if (!ligado || padrao.trim().length === 0) return;
-    const ctrl = new AbortController();
-    const t = setTimeout(async () => {
-      const res = await fetch(`/api/regras/previa?padrao=${encodeURIComponent(padrao)}&excluir=${excluirId}`, { signal: ctrl.signal }).catch(() => null);
-      const j = res?.ok ? ((await res.json().catch(() => null)) as { gastos: number; meses: number; invalido?: boolean } | null) : null;
-      if (j) setR({ padrao, ...j });
-    }, 300);
-    return () => {
-      clearTimeout(t);
-      ctrl.abort();
-    };
-  }, [padrao, excluirId, ligado]);
-  return r && r.padrao === padrao ? r : null;
-}
 
 /**
  * Escolher a categoria de um gasto, com "Usar sempre para …" (cria a regra e aplica nos gastos sem categoria).

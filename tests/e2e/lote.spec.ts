@@ -57,3 +57,30 @@ test("pelo menu: um grupo inteiro (Pix para pessoa, regra pelo nome) entra na ca
   await page.getByRole("link", { name: "← Gastos" }).click();
   await expect(page.getByRole("link", { name: /Categorizar em lote/ })).toContainText(String(antes - 1));
 });
+
+test("Pix para a mesma pessoa escrito de jeitos diferentes: editar o trecho junta tudo de uma vez", async ({ page }) => {
+  await entrar(page, EMAIL_TESTE);
+  // Extrato fictício da conta: dois Pix para o "Samuel" com nomes escritos diferente (viram dois grupos)
+  const csv = [
+    "Data,Valor,Identificador,Descrição",
+    "05/09/2026,-150.00,b1b2c3d4-0001-4000-8000-000000000001,Transferência enviada pelo Pix - SAMUEL EXEMPLO - •••.111.222-•• - BANCO EXEMPLO (0001) Agência: 1 Conta: 1-1",
+    "05/10/2026,-150.00,b1b2c3d4-0002-4000-8000-000000000002,Transferência enviada pelo Pix - SAMUEL PROFESSOR EXEMPLO - •••.111.222-•• - BANCO EXEMPLO (0001) Agência: 1 Conta: 1-1",
+  ].join("\n");
+  await page.goto("/importar");
+  await page.getByLabel("Arquivo do extrato").setInputFiles({ name: "conta.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: /^Importar \d+ gastos?$/ }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+
+  await page.goto("/gastos/categorizar");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: /^Pix para SAMUEL/ })).toHaveCount(2);
+  const grupo = main.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Pix para SAMUEL EXEMPLO" }) });
+  await grupo.getByRole("button", { name: /^Editar trecho/ }).click();
+  await grupo.getByLabel("Categorizar tudo que contém").fill("samuel");
+  await expect(grupo.getByTestId("lote-previa")).toHaveText("Pega 2 gastos sem categoria em 2 meses.");
+  await grupo.getByRole("button", { name: "Escolher categoria" }).click();
+  await grupo.getByRole("button", { name: "Lazer" }).click();
+  await expect(page.getByRole("status")).toContainText("2 gastos de 2 meses");
+  await expect(main.getByRole("heading", { name: /^Pix para SAMUEL/ })).toHaveCount(0);
+  await expect(page.getByTestId("lote-resumo")).toHaveText("Nada sem categoria. Tudo certo por aqui.");
+});

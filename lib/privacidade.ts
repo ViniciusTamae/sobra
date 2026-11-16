@@ -7,7 +7,7 @@ import { descricaoCurta } from "@/lib/padrao";
  * - Pode: descrição de estabelecimento normalizada (ex.: "IFOOD - NUPAY", "POSTO SHELL") e totais agregados.
  */
 
-const TRANSFERENCIA = /^(TRANSFERENCIA|PIX\b|TED\b|DOC\b)/;
+const TRANSFERENCIA = /^(TRANSFERENCIA|TRANSF\b|PIX\b|TED\b|DOC\b|PAGTO PIX\b|PAGAMENTO PIX\b|ENVIO PIX\b)/;
 
 /** Transferência entre pessoas (ou para a própria conta): não vai para a IA. */
 export function ehTransferencia(descricaoOriginal: string): boolean {

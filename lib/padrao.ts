@@ -9,10 +9,28 @@ const PREFIXOS = [
   "TRANSFERENCIA RECEBIDA PELO PIX -",
   "TRANSFERENCIA ENVIADA -",
   "TRANSFERENCIA RECEBIDA -",
+  "TRANSFERENCIA PIX ENVIADA",
+  "TRANSFERENCIA PIX RECEBIDA",
+  "TRANSFERENCIA PIX",
+  "TRANSFERENCIA",
   "COMPRA NO DEBITO -",
   "COMPRA NO DEBITO",
+  "PIX TRANSFERENCIA",
+  "PIX TRANSF",
   "PIX ENVIADO",
   "PIX RECEBIDO",
+  "PIX ENVIO",
+  "PIX QRS",
+  "PIX QR",
+  "PAGTO PIX",
+  "PAGAMENTO PIX",
+  "ENVIO PIX",
+  "TRANSF PIX",
+  "TRANSF ",
+  "TED ENVIADA",
+  "TED RECEBIDA",
+  "TED ",
+  "DOC ",
   "PAGAMENTO DE BOLETO -",
   "PAG ",
   "PG ",
@@ -22,7 +40,28 @@ const PREFIXOS = [
 ];
 
 /** Prefixos de transferência: depois do nome vêm CPF/CNPJ, banco, agência e conta, que não servem para a regra. */
-const PREFIXOS_TRANSFERENCIA = PREFIXOS.filter((p) => p.startsWith("TRANSFERENCIA") || p.startsWith("PIX"));
+const PREFIXOS_TRANSFERENCIA = PREFIXOS.filter((p) => /^(TRANSF|PIX|TED|DOC|PAGTO PIX|PAGAMENTO PIX|ENVIO PIX)/.test(p));
+
+/** Onde o nome da pessoa acaba numa transferência: depois vêm banco, agência, conta, CPF. */
+const FIM_DO_NOME = new Set(["BANCO", "BCO", "AG", "AGENCIA", "CONTA", "CC", "CP", "INSTITUICAO", "PAGAMENTOS", "NU", "ITAU", "IP", "CPF", "CNPJ", "CHAVE"]);
+
+/**
+ * Só o nome numa transferência: sem data, código, CPF mascarado ("•••.123.456-••"), banco, agência e conta.
+ * "SAMUEL EXEMPLO 15/10" → "SAMUEL EXEMPLO"; "SAMUEL EXEMPLO BANCO X AG 1" → "SAMUEL EXEMPLO".
+ */
+export function nomeDaTransferencia(s: string): string {
+  const nome: string[] = [];
+  for (const p of s.split(" - ")[0].split(/[\s|/]+/)) {
+    if (!p || p === "-") continue;
+    if (FIM_DO_NOME.has(p) && nome.length > 0) break;
+    if (/\d/.test(p) || /^[.\-•]+$/.test(p)) {
+      if (nome.length > 0) break; // número depois do nome: data, código, conta
+      continue;
+    }
+    nome.push(p);
+  }
+  return nome.join(" ");
+}
 
 /**
  * Sugere o trecho para "Usar sempre para …": a descrição normalizada sem prefixos genéricos.
@@ -42,7 +81,10 @@ export function sugerirPadrao(descricao: string): string {
       }
     }
   }
-  if (transferencia) return s.split(" - ")[0].slice(0, 60).trim();
+  if (transferencia) {
+    const nome = nomeDaTransferencia(s);
+    return (nome.replace(/[^A-Z0-9]/g, "").length >= 3 ? nome : s.split(" - ")[0]).slice(0, 60).trim();
+  }
   const curto = semSufixos(s);
   return (curto.replace(/[^A-Z0-9]/g, "").length >= 3 ? curto : s).slice(0, 60).trim();
 }
