@@ -20,9 +20,12 @@ export function Sincronizacao({ estado, hoje }: { estado: EstadoSync; hoje: stri
     setResposta(null);
     startTransition(async () => {
       const res = await fetch("/api/sync", { method: "POST" }).catch(() => null);
-      const json = (await res?.json().catch(() => null)) as { situacao?: string; inseridas?: number } | null;
+      const json = (await res?.json().catch(() => null)) as { situacao?: string; inseridas?: number; duplicados?: number } | null;
       if (!res?.ok || !json) setResposta("Não deu para sincronizar. Tente de novo.");
-      else if (json.situacao === "ok") setResposta(`Pronto: ${gastosNovos(json.inseridas ?? 0)}.`);
+      else if (json.situacao === "ok")
+        setResposta(
+          `Pronto: ${gastosNovos(json.inseridas ?? 0)}.${json.duplicados ? ` ⚠ ${json.duplicados === 1 ? "1 possível duplicado" : `${json.duplicados} possíveis duplicados`} para conferir em Gastos.` : ""}`,
+        );
       else setResposta(null); // reconectar/erro: o aviso abaixo explica
       router.refresh();
     });

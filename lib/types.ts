@@ -182,6 +182,22 @@ export type Database = {
         };
         Relationships: [];
       };
+      duplicados_ignorados: {
+        Row: {
+          chave_hash: string;
+          criado_em: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          chave_hash: string;
+          criado_em?: string;
+        };
+        Update: {
+          chave_hash?: string;
+          criado_em?: string;
+        };
+        Relationships: [];
+      };
       emails_autorizados: {
         Row: {
           criado_em: string;
@@ -502,6 +518,22 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      transacoes_apagadas: {
+        Row: {
+          criado_em: string;
+          hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          criado_em?: string;
+          hash: string;
+        };
+        Update: {
+          criado_em?: string;
+          hash?: string;
+        };
+        Relationships: [];
       };
     };
     Views: {

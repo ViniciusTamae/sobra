@@ -6,6 +6,7 @@ import type { SaldoConta } from "@/lib/contas";
 import { hojeSP } from "@/lib/format";
 import { chavesDeduplicacao } from "@/lib/parse/hash";
 import { gravarImportacaoEm } from "@/lib/importar";
+import { contarDuplicados } from "@/lib/duplicados-db";
 import { categorizarComIA } from "@/lib/categorize";
 import { centavosDe, converterTransacoes, diaDoVencimento, diasAntes, nomeDoBanco, tipoDaConta, vencimentoDaCompra, type TransacaoSincronizada } from "@/lib/pluggy-mapa";
 import { ErroPluggy, idsDosItens, lerContas, lerFaturas, lerItem, lerTransacoes, pluggyConfigurado, type ItemPluggy } from "@/lib/pluggy";
@@ -37,6 +38,8 @@ export type ResultadoSync = {
   erro: string | null;
   atualizadoNoBancoEm: string | null;
   consentimentoAte: string | null;
+  /** Grupos de possíveis duplicados esperando conferência (em todo o banco). */
+  duplicados?: number;
 };
 
 type Lote = {
@@ -236,7 +239,7 @@ export async function sincronizar(origem: "cron" | "manual"): Promise<ResultadoS
   await registrar(origem, r);
   // Depois de salvo: a IA categoriza o que as regras não pegaram (falhou = fica "sem categoria").
   for (const importacaoId of novas) await categorizarComIA({ importacaoId }).catch(() => null);
-  return r;
+  return r.situacao === "erro" || r.situacao === "desligada" ? r : { ...r, duplicados: await contarDuplicados() };
 }
 
 export type EstadoSync = {

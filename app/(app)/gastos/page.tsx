@@ -13,6 +13,7 @@ import { SecaoRecolhivel } from "@/components/gastos/SecaoRecolhivel";
 import { dataCurta, hojeSP, plural, reais, reaisInteiros } from "@/lib/format";
 import { faturaDoMes, type FaturaDoMes } from "@/lib/resumo";
 import { iaLigada } from "@/lib/ai";
+import { contarDuplicados } from "@/lib/duplicados-db";
 import { descricaoCurta } from "@/lib/padrao";
 import { bancosDa, doBanco, filtrarVisao, resumirExtrato, VISOES, type FiltroConta, type Visao } from "@/lib/visoes";
 import {
@@ -165,7 +166,7 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
   const visao: Visao = VISOES.includes(sp.ver as Visao) ? (sp.ver as Visao) : "gastos";
   const conta: FiltroConta | undefined = visao === "gastos" && (sp.conta === "cartao" || sp.conta === "conta") ? sp.conta : undefined;
 
-  const [doMes, fatura, pendentesTodos] = await Promise.all([listarTransacoes({ mes }), faturaDoMes(mes), totalPendentes()]);
+  const [doMes, fatura, pendentesTodos, duplicados] = await Promise.all([listarTransacoes({ mes }), faturaDoMes(mes), totalPendentes(), contarDuplicados()]);
   const bancos = bancosDa(doMes);
   const banco = sp.banco && bancos.includes(sp.banco) ? sp.banco : undefined;
   const daVisao = doBanco(filtrarVisao(doMes, visao, conta), banco);
@@ -236,6 +237,11 @@ async function Conteudo({ searchParams }: { searchParams: Promise<Params> }) {
         <SeletorVisao atual={visao} mes={mes} banco={banco} />
         {visao === "gastos" && <SeletorConta atual={conta} sp={sp} mes={mes} />}
         {bancos.length > 1 && <SeletorBanco bancos={bancos} atual={banco} sp={sp} mes={mes} />}
+        {duplicados > 0 && (
+          <Link href="/gastos/duplicados" className="inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-estouro px-4 text-[14px] font-semibold min-[1000px]:min-h-9">
+            ⚠ {duplicados === 1 ? "1 possível duplicado" : `${duplicados} possíveis duplicados`} para conferir
+          </Link>
+        )}
         {pendentesTodos > 0 && (
           <Link href="/gastos/categorizar" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-revisar px-4 text-[14px] font-semibold min-[1000px]:min-h-9">
             Categorizar em lote <span className="valor rounded-[4px] bg-texto px-1.5 text-[12px] font-extrabold text-fundo">{pendentesTodos}</span>

@@ -7,6 +7,7 @@ import { chavesDeduplicacao } from "@/lib/parse/hash";
 import { ehMovimentoInvestimento, normalizarDescricao } from "@/lib/parse/normalize";
 import { categorizarPorRegras, regrasEmUso } from "@/lib/regras";
 import { categorizarComIA, type ResultadoIA } from "@/lib/categorize";
+import { contarDuplicados } from "@/lib/duplicados-db";
 import { casarEntreFontes, diasAntes, type LinhaExistente } from "@/lib/pluggy-mapa";
 
 /** O que o navegador manda depois de ler o arquivo. O servidor recalcula tudo; não confia em nada além dos dados. */
@@ -108,8 +109,13 @@ async function calcular(sql: postgres.Sql, e: EntradaPipeline, gravarRegras: boo
   const contaId = e.contaId ?? (await contaDoTipo(sql, e.tipo));
   const investimentos = await categoriaInvestimentos(sql);
   const hashes = chavesDeduplicacao(e.transacoes, contaId).map((k) => hmac(k, CTX.hash));
+  // Já existe = está em transacoes ou é uma cópia que você apagou ao conferir duplicados (não volta).
   const existentes = new Set(
-    (await sql<{ hash: string }[]>`select hash from transacoes where hash = any(${hashes})`).map((r) => r.hash),
+    (
+      await sql<{ hash: string }[]>`
+        select hash from transacoes where hash = any(${hashes})
+        union select hash from transacoes_apagadas where hash = any(${hashes})`
+    ).map((r) => r.hash),
   );
   // Sem o mesmo hash, mas já trazida pela outra fonte (mesmo valor, data a até 1 dia): também "existe".
   const semHash = e.transacoes.map((t, i) => ({ t, i })).filter(({ i }) => !existentes.has(hashes[i]));
@@ -160,6 +166,8 @@ export type ResultadoImportacao = {
   foraDoTotal: number;
   /** Palpites da IA para o que as regras não pegaram (null quando não havia nada para perguntar). */
   ia: ResultadoIA | null;
+  /** Grupos de possíveis duplicados esperando conferência (em todo o banco). */
+  duplicados: number;
 };
 
 /**
@@ -170,7 +178,7 @@ export type ResultadoImportacao = {
 export async function importar(e: EntradaPipeline): Promise<ResultadoImportacao> {
   const r = await gravarImportacao(e);
   const ia = r.inseridas > 0 ? await categorizarComIA({ importacaoId: r.importacaoId }) : null;
-  return { ...r, ia: ia && (ia.enviadas > 0 || ia.erro) ? ia : null };
+  return { ...r, ia: ia && (ia.enviadas > 0 || ia.erro) ? ia : null, duplicados: await contarDuplicados() };
 }
 
 /** Grava numa transação já aberta (o sync usa a dele, com trava). */

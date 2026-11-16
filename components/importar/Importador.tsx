@@ -89,7 +89,7 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<"lendo" | "importando" | null>(null);
   type ResultadoIA = { categorizadas: number; paraRevisar: number; naoEnviadas: number; erro?: string } | null;
-  const [concluido, setConcluido] = useState<{ inseridas: number; mesCorrigido: number; foraDoTotal: number; mes: string; ia: ResultadoIA } | null>(null);
+  const [concluido, setConcluido] = useState<{ inseridas: number; mesCorrigido: number; foraDoTotal: number; mes: string; ia: ResultadoIA; duplicados: number } | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [verTodos, setVerTodos] = useState(false);
   const [arrastando, setArrastando] = useState(false);
@@ -140,10 +140,10 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
     setOcupado("importando");
     setErro(null);
     try {
-      const r = await postar<{ inseridas: number; mesCorrigido: number; foraDoTotal: number; ia: ResultadoIA }>("/api/importar", payload(leitura));
+      const r = await postar<{ inseridas: number; mesCorrigido: number; foraDoTotal: number; ia: ResultadoIA; duplicados?: number }>("/api/importar", payload(leitura));
       // Fatura do cartão conta no mês do vencimento; extrato, no mês da transação mais recente.
       const mes = leitura.r.vencimento?.slice(0, 7) ?? leitura.r.transacoes.reduce((m, t) => (t.data > m ? t.data : m), "").slice(0, 7);
-      setConcluido({ inseridas: r.inseridas, mesCorrigido: r.mesCorrigido, foraDoTotal: r.foraDoTotal, mes, ia: r.ia });
+      setConcluido({ inseridas: r.inseridas, mesCorrigido: r.mesCorrigido, foraDoTotal: r.foraDoTotal, mes, ia: r.ia, duplicados: r.duplicados ?? 0 });
       setLeitura(null);
       setPrevia(null);
       router.refresh();
@@ -280,6 +280,14 @@ export function Importador({ categorias, historico }: { categorias: Categoria[];
               {concluido.mesCorrigido > 0 && (
                 <p className="mt-1 text-[14px] text-apagado">
                   {plural(concluido.mesCorrigido, "gasto que já existia passou", "gastos que já existiam passaram")} a contar em {nomeMes(concluido.mes, true)}, o mês do vencimento da fatura.
+                </p>
+              )}
+              {concluido.duplicados > 0 && (
+                <p className="mt-2 text-[15px] font-semibold">
+                  ⚠ {concluido.duplicados === 1 ? "1 possível duplicado" : `${concluido.duplicados} possíveis duplicados`} para conferir.{" "}
+                  <Link href="/gastos/duplicados" className="underline underline-offset-4">
+                    Conferir agora
+                  </Link>
                 </p>
               )}
               <div className="mt-4 flex flex-wrap gap-3">

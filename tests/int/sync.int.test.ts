@@ -84,7 +84,7 @@ beforeEach(async () => {
   pedidos.length = 0;
   for (const k of Object.keys(desdes)) delete desdes[k];
   _esquecerChave();
-  await admin`truncate transacoes, importacoes, regras, fixos, sincronizacoes, compromissos restart identity cascade`;
+  await admin`truncate transacoes, importacoes, regras, fixos, sincronizacoes, compromissos, duplicados_ignorados, transacoes_apagadas restart identity cascade`;
   // Contas como no seed: só as do Nubank e Dinheiro, sem ligação com o Pluggy
   await admin`delete from contas where nome not in ('Nubank cartão', 'Nubank conta', 'Dinheiro')`;
   await admin`update contas set pluggy_hash = null, historico_completo = false`;
@@ -337,6 +337,14 @@ describe("sincronizar", () => {
     expect(await contar()).toBe(1);
     const e = await estadoSync();
     expect(e).toMatchObject({ configurada: true, ultima: { situacao: "reconectar" }, ultimaOk: { inseridas: 1 } });
+  });
+
+  it("o sync também avisa quando aparecem possíveis duplicados", async () => {
+    cenario.cartao = [
+      { id: "u1", description: "UBER* TRIP", amount: 19.8, date: dia(2) },
+      { id: "u2", description: "Uber *Trip", amount: 19.8, date: dia(2) },
+    ];
+    expect(await sincronizar("manual")).toMatchObject({ situacao: "ok", inseridas: 2, duplicados: 1 });
   });
 
   it("Client ID/Secret errados: 'erro' com código curto, sem estourar", async () => {

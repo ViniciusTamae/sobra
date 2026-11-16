@@ -13,13 +13,12 @@ dores de uso que apareceram depois das Partes 1–6. Cada item sai daqui quando 
   mandar a descrição (pode cobrir CPF/sobrenome) para incluir no teste.
 - Pix para pessoas nunca vai para a IA (regra de privacidade): quem resolve é a regra pelo nome.
 
-## 2. Conferir duplicados (plano aprovado em 16/11/2026)
+## 2. Conferir duplicados (entregue em 16/11/2026)
 
-- Depois de cada importação e sincronização (e uma vez em tudo o que existe): mesma conta + mesmo dia +
-  mesmo valor + mesmo nome = provável duplicado.
-- Nunca apagar sozinho: tela "Conferir duplicados" (celular e computador) com "É duplicado: apagar a cópia"
-  (mantém a categorizada) ou "São gastos diferentes" (lembra a decisão por HMAC, migration 0012).
-- Avisos em Gastos, Importar e "Sincronizar agora".
+- Mesma conta + mesmo dia + mesmo valor + mesmo nome (trecho da regra) = provável duplicado; checado em toda
+  importação e sincronização e em tudo o que existe. Nunca apaga sozinho: /gastos/duplicados (aviso em Gastos,
+  Importar e "Sincronizar agora"). "É duplicado" mantém a sua categoria e a cópia não volta (transacoes_apagadas);
+  "São diferentes" fica lembrado (HMAC em duplicados_ignorados). Migration 0012.
 
 ## 3. IA de categorização mais esperta
 
